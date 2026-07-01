@@ -1,0 +1,236 @@
+/* ===================================================================
+   style.css - Styles personnalisés
+   AUTEUR : Quick Agur
+   DATE : 2026-05-17
+   ===================================================================
+   BUT : Styles supplémentaires non couverts par Tailwind CSS.
+         Notamment les animations, transitions, barres de progression.
+   =================================================================== */
+
+/* --------------------------------------------------------------
+   1. ANIMATIONS DE FONDU (FADE IN / FADE OUT)
+   -------------------------------------------------------------- */
+   @keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes fadeOut {
+    from {
+        opacity: 1;
+        transform: translateY(0);
+    }
+    to {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+}
+
+/* --------------------------------------------------------------
+   2. NOTIFICATIONS TOAST (POPUPS TEMPORAIRES)
+   -------------------------------------------------------------- */
+.toast-notification {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    padding: 12px 20px;
+    border-radius: 8px;
+    color: white;
+    font-weight: 500;
+    z-index: 1000;
+    animation: fadeIn 0.3s ease-out;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+}
+
+.toast-success {
+    background-color: #22c55e;
+}
+
+.toast-error {
+    background-color: #ef4444;
+}
+
+.toast-info {
+    background-color: #3b82f6;
+}
+
+/* --------------------------------------------------------------
+   3. BARRES DE PROGRESSION
+   -------------------------------------------------------------- */
+.progress-bar {
+    background-color: #e5e7eb;
+    border-radius: 9999px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    background-color: #22c55e;
+    width: 0%;
+    height: 8px;
+    border-radius: 9999px;
+    transition: width 0.5s ease-out;
+}
+
+/* --------------------------------------------------------------
+   4. EFFET DE SURVOL SUR LES CARTES
+   -------------------------------------------------------------- */
+.hover-card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.hover-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
+}
+
+/* --------------------------------------------------------------
+   5. BADGES DE STATUT
+   -------------------------------------------------------------- */
+.badge-success {
+    background-color: #dcfce7;
+    color: #166534;
+    padding: 4px 8px;
+    border-radius: 9999px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.badge-warning {
+    background-color: #fef3c7;
+    color: #92400e;
+}
+
+.badge-danger {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+.badge-info {
+    background-color: #dbeafe;
+    color: #1e40af;
+}
+
+/* --------------------------------------------------------------
+   6. SPINNER DE CHARGEMENT
+   -------------------------------------------------------------- */
+.loading-spinner {
+    display: inline-block;
+    width: 24px;
+    height: 24px;
+    border: 3px solid #e5e7eb;
+    border-top-color: #22c55e;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* --------------------------------------------------------------
+   7. SCROLLBAR PERSONNALISÉE
+   -------------------------------------------------------------- */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #a1a1a1;
+}
+
+/* Firefox */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: #c1c1c1 #f1f1f1;
+}
+
+/* --------------------------------------------------------------
+   8. TRANSITIONS POUR LES BOUTONS ET LIENS
+   -------------------------------------------------------------- */
+button, a {
+    transition: all 0.2s ease;
+}
+
+/* --------------------------------------------------------------
+   9. STYLE POUR LES TABLEAUX
+   -------------------------------------------------------------- */
+tbody tr:hover {
+    background-color: #f9fafb;
+}
+
+/* --------------------------------------------------------------
+   10. STYLE POUR LES MODALS
+   -------------------------------------------------------------- */
+.modal-overlay {
+    background-color: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(4px);
+}
+
+/* --------------------------------------------------------------
+   11. STYLE POUR LES CHAMPS DE FORMULAIRE AU FOCUS (CORRIGÉ)
+   -------------------------------------------------------------- */
+input:focus, select:focus, textarea:focus {
+    outline: none;
+    box-shadow: 0 0 0 2px #22c55e;
+}
+
+/* --------------------------------------------------------------
+   12. STYLE POUR LES CARTES D'OBJECTIFS SÉLECTIONNÉES
+   -------------------------------------------------------------- */
+.goal-card.selected {
+    border: 2px solid #22c55e;
+    background-color: #f0fdf4;
+}
+
+/* --------------------------------------------------------------
+   13. RESPONSIVE : Ajustements pour les petits écrans
+   -------------------------------------------------------------- */
+@media (max-width: 768px) {
+    .container {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+    
+    .overflow-x-auto {
+        overflow-x: auto;
+    }
+    
+    .toast-notification {
+        left: 20px;
+        right: 20px;
+        text-align: center;
+    }
+}
+
+/* --------------------------------------------------------------
+   14. SUPPRESSION DES FLÈCHES SUR INPUT NUMBER
+   -------------------------------------------------------------- */
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+input[type=number] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}

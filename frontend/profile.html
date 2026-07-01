@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<!--
+    ===================================================================
+    profile.html - Gestion du profil utilisateur + préférences
+    AUTEUR : Quick Agur
+    DATE : 2026-05-23
+    VERSION : 8.0 (sécurisé, i18n complet, RTL corrigé)
+    ===================================================================
+    BUT : Permettre à l'utilisateur de gérer son compte et ses préférences.
+    ===================================================================
+    FONCTIONNALITÉS :
+        - Informations personnelles (nom, prénom, pseudo, email)
+        - Changer son mot de passe
+        - Préférences : langue (6 langues ONU), thème, devise
+    ===================================================================
+    SÉCURITÉ DANS CE FICHIER :
+        1. Token JWT requis (page protégée par auth.js)
+        2. Validation des entrées (frontend + backend)
+        3. Listes blanches pour langue/thème/devise
+        4. Attributs data-i18n pour toutes les traductions statiques
+        5. Pas de données utilisateur dans innerHTML
+        6. Protection XSS via textContent dans les scripts JS
+    ===================================================================
+    NOTES POUR LE DÉVELOPPEUR (dans 2 ans) :
+        - Les attributs data-i18n traduisent les textes statiques
+        - Les textes dynamiques sont traduits par profile.js
+        - Le thème est géré par localStorage + classe .dark-mode
+        - Les styles RTL sont spécifiques à cette page (arabe)
+        - Le script de thème est en bas de page pour éviter le FOUC
+    ===================================================================
+-->
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <!-- Le titre sera traduit dynamiquement par i18n.js -->
+    <title data-i18n="profile.title">Finance Flow - Mon profil</title>
+    
+    <!-- ========================================================== -->
+    <!-- 1. FONT AWESOME (local) : icônes vectorielles              -->
+    <!-- 1. FONT AWESOME (local) : icônes vectorielles              -->
+    <!--    Préféré au CDN pour l'indépendance réseau              -->
+    <!-- ========================================================== -->
+    <link rel="stylesheet" href="css/all.min.css">
+    
+    <!-- ========================================================== -->
+    <!-- 2. STYLES CSS (thème clair/sombre + RTL arabe)            -->
+    <!-- 2. STYLES CSS (thème clair/sombre + RTL arabe)            -->
+    <!--    Les variables CSS permettent le changement dynamique   -->
+    <!-- ========================================================== -->
+    <style>
+        /* ----------------------------------------------------------
+           RESET & VARIABLES CSS (thème CLAIR par défaut)
+        ---------------------------------------------------------- */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        :root {
+            --primary: #00c853;
+            --primary-dark: #009624;
+            --primary-light: #e8f5e9;
+            --text-primary: #1a1a1a;
+            --text-secondary: #6c757d;
+            --text-muted: #9ca3af;
+            --bg-page: #f8f9fa;
+            --bg-card: #ffffff;
+            --bg-sidebar: #ffffff;
+            --bg-hover: #f1f3f5;
+            --border: #e9ecef;
+            --border-light: #f1f3f5;
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.06);
+            --shadow-lg: 0 8px 24px rgba(0,0,0,0.08);
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --transition: all 0.2s ease;
+            --danger: #ef4444;
+            --danger-dark: #dc2626;
+            --success: #00c853;
+            --info: #3b82f6;
+        }
+        
+        /* ----------------------------------------------------------
+           THÈME SOMBRE (activé par la classe .dark-mode sur <body>)
+        ---------------------------------------------------------- */
+        body.dark-mode {
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --bg-page: #0f172a;
+            --bg-card: #1e293b;
+            --bg-sidebar: #1e293b;
+            --bg-hover: #334155;
+            --border: #334155;
+            --border-light: #334155;
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.4);
+            --shadow-lg: 0 8px 24px rgba(0,0,0,0.5);
+        }
+        
+        /* ----------------------------------------------------------
+           STYLES GLOBAUX
+        ---------------------------------------------------------- */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-page);
+            color: var(--text-primary);
+            line-height: 1.5;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        
+        /* ----------------------------------------------------------
+           LAYOUT (SIDEBAR + CONTENU)
+        ---------------------------------------------------------- */
+        .app-container {
+            display: flex;
+            min-height: 100vh;
+        }
+        
+        /* Sidebar (menu de navigation vertical) */
+        .sidebar {
+            width: 280px;
+            background: var(--bg-sidebar);
+            border-right: 1px solid var(--border);
+            padding: 24px 0;
+            position: fixed;
+            height: 100vh;
+            overflow-y: auto;
+            transition: var(--transition);
+        }
+        
+        .logo {
+            padding: 0 20px 24px 20px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .logo i { font-size: 28px; color: var(--primary); }
+        .logo span { font-size: 20px; font-weight: 700; }
+        
+        .nav-menu {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding: 0 16px;
+        }
+        
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            border-radius: var(--radius-md);
+            color: var(--text-secondary);
+            text-decoration: none;
+            transition: var(--transition);
+        }
+        
+        .nav-item:hover {
+            background: var(--bg-hover);
+            color: var(--primary);
+        }
+        
+        .nav-item.active {
+            background: var(--primary-light);
+            color: var(--primary);
+        }
+        
+        .nav-item i { width: 20px; font-size: 18px; }
+        
+        .logout-item {
+            margin-top: 24px;
+            border-top: 1px solid var(--border);
+            padding-top: 16px;
+            cursor: pointer;
+            color: var(--danger);
+        }
+        
+        .logout-item:hover {
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--danger-dark);
+        }
+        
+        /* Contenu principal (à droite de la sidebar) */
+        .main-content {
+            flex: 1;
+            margin-left: 280px;
+            padding: 32px;
+        }
+        
+        /* ----------------------------------------------------------
+           CARTES DE FORMULAIRES
+        ---------------------------------------------------------- */
+        .page-header { margin-bottom: 32px; }
+        
+        .page-title {
+            font-size: 28px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .page-title i { color: var(--primary); font-size: 32px; }
+        
+        .profile-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 24px;
+        }
+        
+        .form-card {
+            background: var(--bg-card);
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border);
+            overflow: hidden;
+            transition: var(--transition);
+            animation: fadeIn 0.3s ease-out;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .card-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .card-header i { font-size: 20px; color: var(--primary); }
+        .card-header h2 { font-size: 18px; font-weight: 600; }
+        
+        .card-body { padding: 24px; }
+        
+        .form-group { margin-bottom: 20px; }
+        
+        label {
+            display: block;
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 8px;
+            color: var(--text-primary);
+        }
+        
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            font-size: 14px;
+            background: var(--bg-card);
+            color: var(--text-primary);
+            transition: var(--transition);
+            outline: none;
+        }
+        
+        input:focus, select:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(0, 200, 83, 0.1);
+        }
+        
+        .readonly-field {
+            background: var(--bg-hover);
+            cursor: not-allowed;
+        }
+        
+        .form-row {
+            display: flex;
+            gap: 16px;
+        }
+        .form-row .form-group { flex: 1; }
+        
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: var(--radius-md);
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: var(--transition);
+        }
+        
+        .btn-primary:hover {
+            background: var(--primary-dark);
+            transform: translateY(-1px);
+        }
+        
+        .btn-primary:disabled {
+            background: var(--text-muted);
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .message {
+            padding: 12px 16px;
+            border-radius: var(--radius-md);
+            margin-top: 20px;
+            display: none;
+            font-size: 14px;
+        }
+        
+        .message.show { display: block; }
+        
+        .message.success {
+            background: var(--primary-light);
+            color: #2e7d32;
+            border-left: 4px solid var(--success);
+        }
+        
+        .message.error {
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--danger);
+            border-left: 4px solid var(--danger);
+        }
+        
+        .message.info {
+            background: rgba(59, 130, 246, 0.1);
+            color: var(--info);
+            border-left: 4px solid var(--info);
+        }
+        
+        /* Styles pour les petits textes d'aide */
+        .currency-hint, .password-hint, .notifications-info, .version-note {
+            display: block;
+            margin-top: 4px;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+        
+        /* ----------------------------------------------------------
+           RESPONSIVE (mobile et tablette)
+        ---------------------------------------------------------- */
+        @media (max-width: 1024px) {
+            .profile-grid { grid-template-columns: 1fr; gap: 20px; }
+        }
+        
+        @media (max-width: 768px) {
+            .sidebar { width: 80px; }
+            .sidebar .logo span,
+            .sidebar .nav-item span { display: none; }
+            .sidebar .logo { justify-content: center; padding: 0 0 24px 0; }
+            .sidebar .nav-item { justify-content: center; padding: 12px; }
+            .main-content { margin-left: 80px; padding: 16px; }
+            .form-row { flex-direction: column; gap: 20px; }
+        }
+        
+        /* ----------------------------------------------------------
+           CORRECTION RTL POUR L'ARABE (UNIQUEMENT CETTE PAGE)
+           Ces styles permettent un affichage correct en arabe
+        ---------------------------------------------------------- */
+        body.rtl .profile-grid {
+            direction: rtl;
+        }
+        
+        body.rtl .form-card {
+            text-align: right;
+        }
+        
+        body.rtl .form-row {
+            flex-direction: row-reverse;
+        }
+        
+        body.rtl .card-header i {
+            margin-left: 8px;
+            margin-right: 0;
+        }
+        
+        body.rtl .main-content {
+            margin-left: 0;
+            margin-right: 280px;
+        }
+        
+        body.rtl .sidebar {
+            border-right: none;
+            border-left: 1px solid var(--border);
+        }
+        
+        @media (max-width: 768px) {
+            body.rtl .main-content {
+                margin-right: 80px;
+                margin-left: 0;
+            }
+            
+            body.rtl .form-row {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    
+    <!-- ========================================================== -->
+    <!-- SIDEBAR (navigation principale)                           -->
+    <!--  SIDEBAR (navigation principale)                           -->
+    <!--  Les liens utilisent data-i18n pour la traduction         -->
+    <!-- ========================================================== -->
+    <div class="app-container">
+        <aside class="sidebar">
+            <div class="logo">
+                <i class="fas fa-coins"></i>
+                <span>Finance App</span>
+            </div>
+            <nav class="nav-menu">
+                <a href="index.html" class="nav-item" data-i18n="nav.dashboard">
+                    <i class="fas fa-chart-line"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="expenses.html" class="nav-item" data-i18n="nav.expenses">
+                    <i class="fas fa-shopping-cart"></i>
+                    <span>Dépenses</span>
+                </a>
+                <a href="income.html" class="nav-item" data-i18n="nav.income">
+                    <i class="fas fa-euro-sign"></i>
+                    <span>Revenus</span>
+                </a>
+                <a href="savings.html" class="nav-item" data-i18n="nav.savings">
+                    <i class="fas fa-piggy-bank"></i>
+                    <span>Épargne</span>
+                </a>
+                <a href="investments.html" class="nav-item" data-i18n="nav.investments">
+                    <i class="fas fa-chart-line"></i>
+                    <span>Investissements</span>
+                </a>
+
+                <a href="import.html" class="nav-item " data-i18n="nav.import">
+                    <i class="fas fa-upload"></i>
+                    <span>Import CSV</span>
+                </a>
+
+                <a href="export.html" class="nav-item " data-i18n="nav.export">
+                    <i class="fas fa-download"></i>
+                    <span>Export</span>
+                </a>
+                <a href="notifications.html" class="nav-item" data-i18n="nav.notifications">
+                    <i class="fas fa-bell"></i>
+                    <span>Notifications</span>
+
+                </a>
+
+                <a href="profile.html" class="nav-item active" data-i18n="nav.profile">
+                    <i class="fas fa-user-circle"></i>
+                    <span>Profil</span>
+                </a>
+
+                
+                <div id="logoutBtn" class="nav-item logout-item" data-i18n="nav.logout">
+                    <i class="fas fa-sign-out-alt"></i>
+                    <span>Déconnexion</span>
+                </div>
+            </nav>
+        </aside>
+        
+        <!-- ========================================================== -->
+        <!-- CONTENU PRINCIPAL                                          -->
+        <!-- ========================================================== -->
+        <main class="main-content">
+            
+            <!-- En-tête de la page -->
+            <div class="page-header">
+                <div class="page-title">
+                    <i class="fas fa-user-circle"></i>
+                    <span data-i18n="profile.title">Mon profil</span>
+                </div>
+            </div>
+            
+            <!-- Grille profil (2 colonnes, responsive) -->
+            <div class="profile-grid">
+                
+                <!-- ================================================== -->
+                <!-- CARTE 1 : INFORMATIONS PERSONNELLES                 -->
+                <!--  CARTE 1 : INFORMATIONS PERSONNELLES                 -->
+                <!-- ================================================== -->
+                <div class="form-card">
+                    <div class="card-header">
+                        <i class="fas fa-edit"></i>
+                        <h2 data-i18n="profile.personal_info">Mes informations</h2>
+                    </div>
+                    <div class="card-body">
+                        <form id="profileForm">
+                            <!-- ID utilisateur (lecture seule, généré par le backend) -->
+                            <div class="form-group">
+                                <label data-i18n="profile.user_id">ID utilisateur</label>
+                                <input type="text" id="user_id" class="readonly-field" readonly>
+                            </div>
+                            
+                            <!-- Nom et prénom (côte à côte) -->
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label data-i18n="profile.last_name">Nom</label>
+                                    <input type="text" id="last_name" data-i18n-placeholder="profile.last_name_placeholder" placeholder="Dupont">
+                                </div>
+                                <div class="form-group">
+                                    <label data-i18n="profile.first_name">Prénom</label>
+                                    <input type="text" id="first_name" data-i18n-placeholder="profile.first_name_placeholder" placeholder="Jean">
+                                </div>
+                            </div>
+                            
+                            <!-- Pseudo (utilisé pour la connexion et l'affichage) -->
+                            <div class="form-group">
+                                <label data-i18n="profile.pseudo">Pseudo</label>
+                                <input type="text" id="pseudo" data-i18n-placeholder="profile.pseudo_placeholder" placeholder="jean_dupont">
+                            </div>
+                            
+                            <!-- Email (utilisé pour la connexion et les notifications) -->
+                            <div class="form-group">
+                                <label data-i18n="profile.email">Email</label>
+                                <input type="email" id="email" data-i18n-placeholder="profile.email_placeholder" placeholder="jean@email.com">
+                            </div>
+                            
+                            <button type="submit" class="btn-primary" data-i18n="profile.update">
+                                <i class="fas fa-save"></i> Mettre à jour
+                            </button>
+                            
+                            <!-- Zone d'affichage des messages (succès/erreur) -->
+                            <div id="profileMessage" class="message"></div>
+                        </form>
+                    </div>
+                </div>
+                
+                <!-- ================================================== -->
+                <!-- CARTE 2 : PRÉFÉRENCES (LANGUE + THÈME + DEVISES)   -->
+                <!--  CARTE 2 : PRÉFÉRENCES (LANGUE + THÈME + DEVISES)   -->
+                <!-- ================================================== -->
+                <div class="form-card">
+                    <div class="card-header">
+                        <i class="fas fa-sliders-h"></i>
+                        <h2 data-i18n="profile.preferences">Préférences</h2>
+                    </div>
+                    <div class="card-body">
+                        <form id="preferencesForm">
+                            
+                            <!-- Langue de l'interface (6 langues ONU) -->
+                            <div class="form-group">
+                                <label data-i18n="profile.language">
+                                    <i class="fas fa-globe"></i> Langue
+                                </label>
+                                <select id="language">
+                                    <option value="fr" data-i18n="profile.lang_fr">Français</option>
+                                    <option value="en" data-i18n="profile.lang_en">English</option>
+                                    <option value="es" data-i18n="profile.lang_es">Español</option>
+                                    <option value="ar" data-i18n="profile.lang_ar">العربية (Arabe)</option>
+                                    <option value="zh" data-i18n="profile.lang_zh">中文 (Chinois)</option>
+                                    <option value="ru" data-i18n="profile.lang_ru">Русский (Russe)</option>
+                                </select>
+                            </div>
+                            
+                            <!-- Thème visuel (clair, sombre, ou automatique selon le système) -->
+                            <div class="form-group">
+                                <label data-i18n="profile.theme">
+                                    <i class="fas fa-moon"></i> Thème
+                                </label>
+                                <select id="theme">
+                                    <option value="light" data-i18n="profile.theme_light">Clair</option>
+                                    <option value="dark" data-i18n="profile.theme_dark">Sombre</option>
+                                    <option value="system" data-i18n="profile.theme_system">Système</option>
+                                </select>
+                            </div>
+                            
+                            <!-- Devise d'affichage (impacte formatCurrency) -->
+                            <div class="form-group">
+                                <label data-i18n="profile.currency">
+                                    <i class="fas fa-coins"></i> Devise
+                                </label>
+                                <select id="currency">
+                                    <option value="EUR" data-i18n="profile.currency_eur">Euro (€)</option>
+                                    <option value="USD" data-i18n="profile.currency_usd">Dollar américain ($)</option>
+                                    <option value="GBP" data-i18n="profile.currency_gbp">Livre sterling (£)</option>
+                                    <option value="JPY" data-i18n="profile.currency_jpy">Yen japonais (¥)</option>
+                                    <option value="CHF" data-i18n="profile.currency_chf">Franc suisse (CHF)</option>
+                                    <option value="CAD" data-i18n="profile.currency_cad">Dollar canadien (CAD$)</option>
+                                    <option value="BIF" data-i18n="profile.currency_bif">Franc burundais (FBu)</option>
+                                </select>
+                                <!-- Petit texte d'aide sous la devise -->
+                                <small class="currency-hint" data-i18n="profile.currency_hint">La devise choisie sera utilisée pour tous les montants affichés</small>
+                            </div>
+                            
+                            <button type="submit" class="btn-primary" data-i18n="common.save">
+                                <i class="fas fa-save"></i> Enregistrer les préférences
+                            </button>
+                            
+                            <!-- Zone d'affichage des messages -->
+                            <div id="preferencesMessage" class="message"></div>
+                        </form>
+                    </div>
+                </div>
+                
+                <!-- ================================================== -->
+                <!-- CARTE 3 : CHANGEMENT DE MOT DE PASSE                 -->
+                <!--  CARTE 3 : CHANGEMENT DE MOT DE PASSE                 -->
+                <!-- ================================================== -->
+                <div class="form-card">
+                    <div class="card-header">
+                        <i class="fas fa-lock"></i>
+                        <h2 data-i18n="profile.change_password">Changer mon mot de passe</h2>
+                    </div>
+                    <div class="card-body">
+                        <form id="passwordForm">
+                            
+                            <!-- Mot de passe actuel -->
+                            <div class="form-group">
+                                <label data-i18n="profile.current_password">Mot de passe actuel</label>
+                                <input type="password" id="current_password" data-i18n-placeholder="profile.current_password_placeholder" placeholder="••••••••" required>
+                            </div>
+                            
+                            <!-- Nouveau mot de passe -->
+                            <div class="form-group">
+                                <label data-i18n="profile.new_password">Nouveau mot de passe</label>
+                                <input type="password" id="new_password" data-i18n-placeholder="profile.new_password_placeholder" placeholder="••••••••" required>
+                                <!-- Petit texte d'aide sur les règles du mot de passe -->
+                                <small class="password-hint" data-i18n="profile.password_hint">Minimum 8 caractères, une majuscule, une minuscule, un chiffre, un caractère spécial</small>
+                            </div>
+                            
+                            <!-- Confirmation du nouveau mot de passe -->
+                            <div class="form-group">
+                                <label data-i18n="profile.confirm_password">Confirmer le nouveau mot de passe</label>
+                                <input type="password" id="confirm_password" data-i18n-placeholder="profile.confirm_password_placeholder" placeholder="••••••••" required>
+                            </div>
+                            
+                            <button type="submit" class="btn-primary" data-i18n="profile.change_password">
+                                <i class="fas fa-exchange-alt"></i> Changer le mot de passe
+                            </button>
+                            
+                            <!-- Zone d'affichage des messages -->
+                            <div id="passwordMessage" class="message"></div>
+                        </form>
+                    </div>
+                </div>
+                
+                <!-- ================================================== -->
+                <!-- CARTE 4 : NOTIFICATIONS (optionnel, pour V3)       -->
+                <!--  CARTE 4 : NOTIFICATIONS (optionnel, pour V3)       -->
+                <!-- ================================================== -->
+                <div class="form-card">
+                    <div class="card-header">
+                        <i class="fas fa-bell"></i>
+                        <h2 data-i18n="profile.notifications">Notifications</h2>
+                    </div>
+                    <div class="card-body">
+                        <!-- Message d'information sur la disponibilité -->
+                        <p class="notifications-info" data-i18n="profile.notifications_info">
+                            Les notifications email seront disponibles dans la prochaine version.
+                        </p>
+                        
+                        <!-- Cases à cocher pour les notifications (désactivées pour V3) -->
+                        <div class="form-group">
+                            <label>
+                                <input type="checkbox" id="email_notifications" disabled>
+                                <span data-i18n="profile.email_notifications">Recevoir des alertes par email</span>
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label>
+                                <input type="checkbox" id="push_notifications" disabled>
+                                <span data-i18n="profile.push_notifications">Recevoir des notifications push</span>
+                            </label>
+                        </div>
+                        
+                        <!-- Note de version -->
+                        <p class="version-note" data-i18n="profile.version_note">
+                            ⚠️ Cette fonctionnalité sera disponible en version 3.
+                        </p>
+                    </div>
+                </div>
+                
+            </div> <!-- fin profile-grid -->
+            
+        </main>
+    </div>
+    
+    <!-- ========================================================== -->
+    <!-- SCRIPTS JAVASCRIPT                                         -->
+    <!--  SCRIPTS JAVASCRIPT                                         -->
+    <!--  Ordre IMPORTANT (ne pas modifier) :                       -->
+    <!--    1. Utilitaires (storage, formatters, validators, i18n)  -->
+    <!--    2. API client                                           -->
+    <!--    3. Modules fonctionnels (auth, profile, preferences)    -->
+    <!--    4. Point d'entrée (app.js)                              -->
+    <!-- ========================================================== -->
+    <script src="js/utils/storage.js"></script>
+    <script src="js/utils/formatters.js"></script>
+    <script src="js/utils/validators.js"></script>
+    <script src="js/utils/i18n.js"></script>
+    <script src="js/api/client.js"></script>
+    <script src="js/modules/auth.js"></script>
+    <script src="js/modules/profile.js"></script>
+    <script src="js/modules/preferences.js"></script>
+    <script src="js/app.js"></script>
+    
+    <!-- ========================================================== -->
+    <!-- SCRIPT DE GESTION DU THÈME (localStorage + système)       -->
+    <!--  SCRIPT DE GESTION DU THÈME (localStorage + système)       -->
+    <!--  ⚠️ Ce script doit être placé APRÈS les autres scripts     -->
+    <!--     pour éviter le FOUC (Flash of Unstyled Content)        -->
+    <!-- ========================================================== -->
+    <script>
+        (function() {
+            // ------------------------------------------------------
+            // 1. APPLIQUER LE THÈME AU CHARGEMENT
+            // ------------------------------------------------------
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'dark') {
+                document.body.classList.add('dark-mode');
+            } else if (savedTheme === 'light') {
+                document.body.classList.remove('dark-mode');
+            } else if (savedTheme === 'system') {
+                const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                if (isDark) document.body.classList.add('dark-mode');
+                else document.body.classList.remove('dark-mode');
+            }
+            
+            // ------------------------------------------------------
+            // 2. ÉCOUTER LES CHANGEMENTS DE THÈME (depuis profile.html)
+            //    L'événement 'storage' est déclenché quand localStorage
+            //    est modifié dans un autre onglet/fenêtre.
+            // ------------------------------------------------------
+            window.addEventListener('storage', (e) => {
+                if (e.key === 'theme') {
+                    const newTheme = e.newValue;
+                    if (newTheme === 'dark') {
+                        document.body.classList.add('dark-mode');
+                    } else if (newTheme === 'light') {
+                        document.body.classList.remove('dark-mode');
+                    } else if (newTheme === 'system') {
+                        const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                        if (isDark) document.body.classList.add('dark-mode');
+                        else document.body.classList.remove('dark-mode');
+                    }
+                }
+            });
+            
+            // ------------------------------------------------------
+            // 3. ÉCOUTER LES CHANGEMENTS SYSTÈME (si thème = system)
+            //    Exemple : l'utilisateur active le mode nuit sur Windows/macOS
+            // ------------------------------------------------------
+            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+                const current = localStorage.getItem('theme');
+                if (current === 'system') {
+                    const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                    if (isDark) document.body.classList.add('dark-mode');
+                    else document.body.classList.remove('dark-mode');
+                }
+            });
+        })();
+    </script>
+    
+</body>
+</html>

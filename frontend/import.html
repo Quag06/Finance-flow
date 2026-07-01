@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<!--
+    ===================================================================
+    import.html - Import CSV (dépenses et revenus)
+    AUTEUR : Quick Agur
+    DATE : 2026-05-24
+    VERSION : 1.0 (première version complète)
+    ===================================================================
+    BUT : Permettre à l'utilisateur d'importer un fichier CSV contenant
+          des transactions (dépenses et revenus) pour les ajouter
+          automatiquement à la base de données.
+    ===================================================================
+    FONCTIONNALITÉS :
+        - Drag & Drop : déposer un fichier CSV dans la zone prévue
+        - Sélection manuelle : bouton "Parcourir" pour choisir un fichier
+        - Aperçu du CSV : affichage des 5 premières lignes avant import
+        - Mapping des colonnes : détection automatique
+        - Validation : vérification du format, taille (max 5 Mo)
+        - Barre de progression : pendant l'import
+        - Rapport final : nombre de succès/erreurs
+        - Thème clair/sombre (classe .dark-mode)
+        - Internationalisation (i18n) : 6 langues ONU
+        - Support RTL pour l'arabe (classe .rtl)
+    ===================================================================
+    SÉCURITÉ DANS CE FICHIER :
+        1. Validation de l'extension (.csv uniquement)
+        2. Limitation de la taille (5 Mo maximum)
+        3. Désactivation du bouton pendant l'import
+        4. Utilisation de textContent (pas innerHTML) pour les messages
+        5. Protection XSS via escapeHtml() dans import.js
+    ===================================================================
+    NOTES POUR LE DÉVELOPPEUR (dans 2 ans) :
+        - Les attributs data-i18n traduisent les textes statiques
+        - La logique d'import est dans js/modules/import.js
+        - Le format CSV attendu est : date,category,amount,description,location,payment_method,type
+        - L'import appelle l'API POST /api/imports/csv
+        - Le backend routes/imports.py gère l'insertion en base
+    ===================================================================
+-->
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title data-i18n="import.title">Finance Flow - Import CSV</title>
+    
+    <!-- ========================================================== -->
+    <!-- 1. FONT AWESOME (local) : icônes vectorielles              -->
+    <!-- ========================================================== -->
+    <link rel="stylesheet" href="css/all.min.css">
+    
+    <!-- ========================================================== -->
+    <!-- 2. STYLES CSS (thème clair/sombre + RTL arabe)            -->
+    <!--    Inspiré de expenses.html et profile.html               -->
+    <!-- ========================================================== -->
+    <style>
+        /* ----------------------------------------------------------
+           RESET & VARIABLES (thème CLAIR par défaut)
+        ---------------------------------------------------------- */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        :root {
+            --primary: #00c853;
+            --primary-dark: #009624;
+            --primary-light: #e8f5e9;
+            --text-dark: #1a1a1a;
+            --text-gray: #6c757d;
+            --text-muted: #9ca3af;
+            --border: #e9ecef;
+            --border-light: #f1f3f5;
+            --bg-page: #f8f9fa;
+            --card-bg: #ffffff;
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.06);
+            --shadow-lg: 0 8px 24px rgba(0,0,0,0.08);
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --transition: all 0.2s ease;
+            --danger: #ef4444;
+            --danger-dark: #dc2626;
+            --success: #00c853;
+            --info: #3b82f6;
+            --warning: #f59e0b;
+        }
+        
+        /* ----------------------------------------------------------
+           THÈME SOMBRE (activé par la classe .dark-mode sur <body>)
+        ---------------------------------------------------------- */
+        body.dark-mode {
+            --text-dark: #f1f5f9;
+            --text-gray: #94a3b8;
+            --text-muted: #64748b;
+            --border: #334155;
+            --border-light: #334155;
+            --bg-page: #0f172a;
+            --card-bg: #1e293b;
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.4);
+            --shadow-lg: 0 8px 24px rgba(0,0,0,0.5);
+        }
+        
+        /* ----------------------------------------------------------
+           STYLES RTL (pour l'arabe)
+           La classe .rtl est ajoutée automatiquement par i18n.js
+        ---------------------------------------------------------- */
+        body.rtl {
+            direction: rtl;
+            text-align: right;
+        }
+        
+        body.rtl .form-group i {
+            margin-left: 6px;
+            margin-right: 0;
+        }
+        
+        body.rtl .dropzone-content {
+            text-align: center;
+        }
+        
+        /* ----------------------------------------------------------
+           STYLES GLOBAUX
+        ---------------------------------------------------------- */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-page);
+            color: var(--text-dark);
+            line-height: 1.5;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        
+        .container {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+        
+        /* ----------------------------------------------------------
+           HEADER (barre de navigation) - identique à expenses.html
+        ---------------------------------------------------------- */
+        .header {
+            background: var(--card-bg);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(8px);
+            transition: background 0.3s ease;
+        }
+        
+        .nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 0;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .logo i {
+            font-size: 28px;
+            color: var(--primary);
+        }
+        
+        .logo span {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--text-dark);
+        }
+        
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+            flex-wrap: wrap;
+        }
+        
+        .nav-links a {
+            text-decoration: none;
+            color: var(--text-gray);
+            font-weight: 500;
+            transition: var(--transition);
+            font-size: 15px;
+        }
+        
+        .nav-links a:hover,
+        .nav-links a.active {
+            color: var(--primary);
+        }
+        
+        .logout-btn {
+            background: none;
+            border: none;
+            color: var(--danger);
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 15px;
+            transition: var(--transition);
+        }
+        
+        .logout-btn:hover {
+            color: var(--danger-dark);
+        }
+        
+        /* ----------------------------------------------------------
+           EN-TÊTE DE PAGE
+        ---------------------------------------------------------- */
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 32px 0 24px 0;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+        
+        .page-title {
+            font-size: 24px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .page-title i {
+            color: var(--primary);
+            font-size: 28px;
+        }
+        
+        /* ----------------------------------------------------------
+           CARTES ET FORMULAIRES (inspiré de profile.html)
+        ---------------------------------------------------------- */
+        .import-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+        
+        .form-card {
+            background: var(--card-bg);
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border);
+            overflow: hidden;
+            transition: var(--transition);
+            animation: fadeIn 0.3s ease-out;
+        }
+        
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .card-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .card-header i {
+            font-size: 20px;
+            color: var(--primary);
+        }
+        
+        .card-header h2 {
+            font-size: 18px;
+            font-weight: 600;
+        }
+        
+        .card-body {
+            padding: 24px;
+        }
+        
+        /* ----------------------------------------------------------
+           ZONE DE DÉPÔT (DROPZONE)
+        ---------------------------------------------------------- */
+        .dropzone {
+            border: 2px dashed var(--border);
+            border-radius: var(--radius-lg);
+            padding: 48px 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: var(--transition);
+            background: var(--bg-page);
+            margin-bottom: 24px;
+        }
+        
+        .dropzone.drag-over {
+            border-color: var(--primary);
+            background: var(--primary-light);
+        }
+        
+        .dropzone-content i {
+            font-size: 48px;
+            color: var(--primary);
+            margin-bottom: 16px;
+        }
+        
+        .dropzone-content p {
+            color: var(--text-gray);
+            margin-bottom: 8px;
+        }
+        
+        .dropzone-content .file-hint {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+        
+        .file-input-wrapper {
+            display: flex;
+            justify-content: center;
+            margin-top: 16px;
+        }
+        
+        .file-input-label {
+            background: var(--primary-light);
+            color: var(--primary-dark);
+            padding: 10px 20px;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            transition: var(--transition);
+        }
+        
+        .file-input-label:hover {
+            background: var(--primary);
+            color: white;
+        }
+        
+        input[type="file"] {
+            display: none;
+        }
+        
+        /* ----------------------------------------------------------
+           APERÇU DU FICHIER
+        ---------------------------------------------------------- */
+        .preview-container {
+            margin-top: 24px;
+            display: none;
+        }
+        
+        .preview-container.visible {
+            display: block;
+        }
+        
+        .preview-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .preview-title i {
+            color: var(--primary);
+        }
+        
+        .preview-table-container {
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            margin-bottom: 16px;
+        }
+        
+        .preview-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        
+        .preview-table th,
+        .preview-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-light);
+        }
+        
+        .preview-table th {
+            background: var(--bg-page);
+            font-weight: 600;
+            color: var(--text-gray);
+        }
+        
+        .preview-table tr:hover {
+            background: var(--bg-page);
+        }
+        
+        .file-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            background: var(--bg-page);
+            border-radius: var(--radius-md);
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        
+        .file-info span {
+            font-size: 13px;
+            color: var(--text-gray);
+        }
+        
+        .file-info .file-name {
+            font-weight: 600;
+            color: var(--text-dark);
+        }
+        
+        /* ----------------------------------------------------------
+           BARRE DE PROGRESSION
+        ---------------------------------------------------------- */
+        .progress-container {
+            margin: 24px 0;
+            display: none;
+        }
+        
+        .progress-container.visible {
+            display: block;
+        }
+        
+        .progress-bar-wrapper {
+            background: var(--border);
+            border-radius: 20px;
+            height: 8px;
+            overflow: hidden;
+        }
+        
+        .progress-bar-fill {
+            background: var(--primary);
+            height: 100%;
+            width: 0%;
+            border-radius: 20px;
+            transition: width 0.3s ease;
+        }
+        
+        .progress-text {
+            text-align: center;
+            margin-top: 8px;
+            font-size: 13px;
+            color: var(--text-gray);
+        }
+        
+        /* ----------------------------------------------------------
+           RAPPORT D'IMPORT
+        ---------------------------------------------------------- */
+        .report-container {
+            margin-top: 24px;
+            display: none;
+        }
+        
+        .report-container.visible {
+            display: block;
+        }
+        
+        .report-summary {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .report-stat {
+            flex: 1;
+            background: var(--bg-page);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            text-align: center;
+            border: 1px solid var(--border);
+        }
+        
+        .report-stat .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+        }
+        
+        .report-stat .stat-label {
+            font-size: 13px;
+            color: var(--text-gray);
+            margin-top: 4px;
+        }
+        
+        .report-stat.success .stat-value { color: var(--success); }
+        .report-stat.error .stat-value { color: var(--danger); }
+        .report-stat.total .stat-value { color: var(--primary); }
+        
+        .report-errors {
+            border-top: 1px solid var(--border);
+            padding-top: 16px;
+            margin-top: 16px;
+        }
+        
+        .report-errors-title {
+            font-weight: 600;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--danger);
+        }
+        
+        .error-list {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .error-item {
+            padding: 8px 12px;
+            background: rgba(239, 68, 68, 0.1);
+            border-left: 3px solid var(--danger);
+            margin-bottom: 8px;
+            font-size: 13px;
+            border-radius: var(--radius-sm);
+        }
+        
+        /* ----------------------------------------------------------
+           BOUTONS
+        ---------------------------------------------------------- */
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: var(--radius-md);
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: var(--transition);
+        }
+        
+        .btn-primary:hover {
+            background: var(--primary-dark);
+            transform: translateY(-1px);
+        }
+        
+        .btn-primary:disabled {
+            background: var(--text-muted);
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .btn-secondary {
+            background: var(--bg-page);
+            border: 1px solid var(--border);
+            padding: 12px 24px;
+            border-radius: var(--radius-md);
+            font-weight: 500;
+            font-size: 14px;
+            cursor: pointer;
+            transition: var(--transition);
+            color: var(--text-dark);
+        }
+        
+        .btn-secondary:hover {
+            background: var(--border-light);
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+            margin-top: 16px;
+        }
+        
+        /* ----------------------------------------------------------
+           NOTIFICATION TOAST
+        ---------------------------------------------------------- */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: var(--card-bg);
+            padding: 12px 20px;
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-lg);
+            border-left: 4px solid var(--primary);
+            z-index: 1100;
+            animation: slideIn 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .toast.success { border-left-color: var(--success); }
+        .toast.error { border-left-color: var(--danger); }
+        .toast.info { border-left-color: var(--info); }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        /* ----------------------------------------------------------
+           RESPONSIVE
+        ---------------------------------------------------------- */
+        @media (max-width: 768px) {
+            .container {
+                padding: 0 16px;
+            }
+            
+            .nav {
+                flex-direction: column;
+                gap: 12px;
+            }
+            
+            .nav-links {
+                justify-content: center;
+                gap: 16px;
+            }
+            
+            .page-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            
+            .report-summary {
+                flex-direction: column;
+            }
+            
+            .button-group {
+                flex-direction: column;
+            }
+            
+            .button-group .btn-primary,
+            .button-group .btn-secondary {
+                width: 100%;
+                justify-content: center;
+            }
+        }
+        
+        /* ----------------------------------------------------------
+           CORRECTIONS RTL
+        ---------------------------------------------------------- */
+        body.rtl .toast {
+            right: auto;
+            left: 24px;
+            border-left: none;
+            border-right: 4px solid var(--primary);
+        }
+        
+        body.rtl .toast.success { border-right-color: var(--success); }
+        body.rtl .toast.error { border-right-color: var(--danger); }
+        body.rtl .toast.info { border-right-color: var(--info); }
+        
+        body.rtl .preview-table th,
+        body.rtl .preview-table td {
+            text-align: right;
+        }
+        
+        body.rtl .error-item {
+            border-left: none;
+            border-right: 3px solid var(--danger);
+        }
+    </style>
+</head>
+<body>
+    
+    <!-- ========================================================== -->
+    <!-- HEADER : BARRE DE NAVIGATION (identique aux autres pages)  -->
+    <!-- ========================================================== -->
+    <header class="header">
+        <div class="container">
+            <nav class="nav">
+                <div class="logo">
+                    <i class="fas fa-coins"></i>
+                    <span>Finance Flow</span>
+                </div>
+                <div class="nav-links">
+                    <a href="index.html" data-i18n="nav.dashboard">Dashboard</a>
+                    <a href="expenses.html" data-i18n="nav.expenses">Dépenses</a>
+                    <a href="income.html" data-i18n="nav.income">Revenus</a>
+                    <a href="savings.html" data-i18n="nav.savings">Épargne</a>
+                    <a href="investments.html" data-i18n="nav.investments">Investissements</a>
+                    <a href="import.html" class="active" data-i18n="nav.import">Import</a>
+                    <a href="export.html" data-i18n="nav.export">Export</a>
+                    <a href="notifications.html" data-i18n="nav.notifications">Notifications</a>
+                    <a href="profile.html" data-i18n="nav.profile">Profil</a>
+                    <button id="logoutBtn" class="logout-btn" data-i18n="nav.logout">
+                        <i class="fas fa-sign-out-alt"></i> Déconnexion
+                    </button>
+                </div>
+            </nav>
+        </div>
+    </header>
+    
+    <!-- ========================================================== -->
+    <!-- CONTENU PRINCIPAL                                          -->
+    <!-- ========================================================== -->
+    <main class="container">
+        
+        <!-- En-tête de page -->
+        <div class="page-header">
+            <div class="page-title">
+                <i class="fas fa-upload"></i>
+                <span data-i18n="import.title">Import CSV</span>
+            </div>
+            <div>
+                <span class="file-hint" data-i18n="import.format_hint">Format accepté: CSV (date,category,amount,description,location,payment_method,type)</span>
+            </div>
+        </div>
+        
+        <!-- Grille d'import -->
+        <div class="import-grid">
+            
+            <!-- Carte 1 : Zone d'upload -->
+            <div class="form-card">
+                <div class="card-header">
+                    <i class="fas fa-cloud-upload-alt"></i>
+                    <h2 data-i18n="import.upload_section">Uploader un fichier CSV</h2>
+                </div>
+                <div class="card-body">
+                    
+                    <!-- Zone de dépôt (drag & drop) -->
+                    <div id="dropzone" class="dropzone">
+                        <div class="dropzone-content">
+                            <i class="fas fa-file-csv"></i>
+                            <p data-i18n="import.drag_drop">Glissez-déposez votre fichier CSV ici</p>
+                            <p data-i18n="import.or">ou</p>
+                            <div class="file-input-wrapper">
+                                <label for="fileInput" class="file-input-label" data-i18n="import.browse">
+                                    <i class="fas fa-folder-open"></i> Parcourir
+                                </label>
+                                <input type="file" id="fileInput" accept=".csv">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Informations du fichier sélectionné -->
+                    <div id="fileInfo" class="file-info" style="display: none;">
+                        <span><i class="fas fa-file"></i> <span class="file-name" id="fileName"></span></span>
+                        <span><i class="fas fa-database"></i> <span id="fileSize"></span></span>
+                        <span><i class="fas fa-table"></i> <span id="fileRows"></span> <span data-i18n="import.rows">lignes</span></span>
+                    </div>
+                    
+                    <!-- Aperçu du CSV -->
+                    <div id="previewContainer" class="preview-container">
+                        <div class="preview-title">
+                            <i class="fas fa-eye"></i>
+                            <span data-i18n="import.preview">Aperçu (5 premières lignes)</span>
+                        </div>
+                        <div class="preview-table-container">
+                            <table class="preview-table" id="previewTable">
+                                <thead id="previewHeader"></thead>
+                                <tbody id="previewBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    <!-- Barre de progression -->
+                    <div id="progressContainer" class="progress-container">
+                        <div class="progress-bar-wrapper">
+                            <div class="progress-bar-fill" id="progressBar"></div>
+                        </div>
+                        <div class="progress-text" id="progressText"></div>
+                    </div>
+                    
+                    <!-- Rapport d'import -->
+                    <div id="reportContainer" class="report-container">
+                        <div class="report-summary" id="reportSummary"></div>
+                        <div id="reportErrors" class="report-errors"></div>
+                    </div>
+                    
+                    <!-- Boutons d'action -->
+                    <div class="button-group">
+                        <button id="cancelBtn" class="btn-secondary" style="display: none;" data-i18n="common.cancel">Annuler</button>
+                        <button id="importBtn" class="btn-primary" disabled data-i18n="import.import_button">
+                            <i class="fas fa-upload"></i> Importer
+                        </button>
+                        <button id="resetBtn" class="btn-secondary" style="display: none;" data-i18n="import.new_import">Nouvel import</button>
+                    </div>
+                    
+                </div>
+            </div>
+            
+            <!-- Carte 2 : Informations sur le format CSV -->
+            <div class="form-card">
+                <div class="card-header">
+                    <i class="fas fa-info-circle"></i>
+                    <h2 data-i18n="import.format_info">Format du fichier CSV</h2>
+                </div>
+                <div class="card-body">
+                    <p style="margin-bottom: 16px;" data-i18n="import.format_description">
+                        Le fichier CSV doit respecter le format suivant :
+                    </p>
+                    <div style="background: var(--bg-page); padding: 16px; border-radius: var(--radius-md); overflow-x: auto;">
+                        <code style="font-size: 12px;">
+                            date,category,amount,description,location,payment_method,type<br>
+                            2026-05-20,Alimentation,45.90,Courses Carrefour,Carrefour,card,expense<br>
+                            2026-05-25,Salaire,2500.00,Salaire mai,Entreprise X,transfer,income
+                        </code>
+                    </div>
+                    <div style="margin-top: 16px;">
+                        <p style="font-size: 13px; color: var(--text-gray);" data-i18n="import.columns_description">
+                            <strong>Colonnes :</strong><br>
+                            • date : Format YYYY-MM-DD<br>
+                            • category : Nom de la catégorie (ex: Alimentation, Salaire)<br>
+                            • amount : Montant (positif, avec ou sans décimales)<br>
+                            • description : Description libre (optionnel)<br>
+                            • location : Lieu (optionnel)<br>
+                            • payment_method : cash, card, transfer, other<br>
+                            • type : expense (dépense) ou income (revenu)
+                        </p>
+                    </div>
+                </div>
+            </div>
+            
+        </div>
+        
+    </main>
+    
+    <!-- ========================================================== -->
+    <!-- SCRIPTS JAVASCRIPT                                         -->
+    <!-- Ordre IMPORTANT :                                          -->
+    <!--   1. Utilitaires (storage, formatters, validators, i18n)  -->
+    <!--   2. API client                                           -->
+    <!--   3. Modules fonctionnels (auth, import)                  -->
+    <!--   4. Point d'entrée (app.js)                              -->
+    <!-- ========================================================== -->
+    <script src="js/utils/storage.js"></script>
+    <script src="js/utils/formatters.js"></script>
+    <script src="js/utils/validators.js"></script>
+    <script src="js/utils/i18n.js"></script>
+    <script src="js/api/client.js"></script>
+    <script src="js/modules/auth.js"></script>
+    <script src="js/modules/import.js"></script>
+    <script src="js/app.js"></script>
+    
+    <!-- ========================================================== -->
+    <!-- SCRIPT DE GESTION DU THÈME (localStorage + système)       -->
+    <!-- ========================================================== -->
+    <script>
+        (function() {
+            // Appliquer le thème sauvegardé
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'dark') {
+                document.body.classList.add('dark-mode');
+            } else if (savedTheme === 'light') {
+                document.body.classList.remove('dark-mode');
+            } else if (savedTheme === 'system') {
+                const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                if (isDark) document.body.classList.add('dark-mode');
+                else document.body.classList.remove('dark-mode');
+            }
+            
+            // Écouter les changements de thème (depuis profile.html)
+            window.addEventListener('storage', (e) => {
+                if (e.key === 'theme') {
+                    const newTheme = e.newValue;
+                    if (newTheme === 'dark') {
+                        document.body.classList.add('dark-mode');
+                    } else if (newTheme === 'light') {
+                        document.body.classList.remove('dark-mode');
+                    } else if (newTheme === 'system') {
+                        const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                        if (isDark) document.body.classList.add('dark-mode');
+                        else document.body.classList.remove('dark-mode');
+                    }
+                }
+            });
+            
+            // Écouter les changements système (mode nuit)
+            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+                const current = localStorage.getItem('theme');
+                if (current === 'system') {
+                    const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                    if (isDark) document.body.classList.add('dark-mode');
+                    else document.body.classList.remove('dark-mode');
+                }
+            });
+        })();
+    </script>
+    
+</body>
+</html>

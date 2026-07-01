@@ -1,0 +1,73 @@
+# ===================================================================
+# requirements.txt
+# AUTEUR : Quick Agur
+# DATE : 2026-05-14
+# ===================================================================
+# BUT : Lister toutes les bibliothèques Python nécessaires au projet.
+#       À installer avec : pip install -r requirements.txt
+# ===================================================================
+# EXPLICATION :
+#   Un projet Python utilise des bibliothèques externes.
+#   Ce fichier liste toutes ces bibliothèques avec leurs versions.
+#   Les versions sont figées (==) pour garantir la reproductibilité.
+# ===================================================================
+
+# --------------------------------------------------------------
+# 1. FRAMEWORK WEB PRINCIPAL
+# --------------------------------------------------------------
+# Flask : framework web léger qui permet de créer des API REST
+Flask==2.3.3
+
+# Flask-CORS : gère les autorisations de requêtes entre domaines
+# Permet au frontend (ex: http://localhost:3000) d'appeler l'API
+flask-cors==4.0.0
+
+# --------------------------------------------------------------
+# 2. BASE DE DONNÉES (ORM et connecteur)
+# --------------------------------------------------------------
+# SQLAlchemy : ORM (Object Relational Mapping) - transforme les lignes SQL
+#              en objets Python. Sécurisé contre les injections.
+SQLAlchemy==2.0.19
+
+# Connecteur MySQL pour SQLAlchemy (pont entre Python et MySQL)
+mysql-connector-python==8.1.0
+
+# --------------------------------------------------------------
+# 3. VALIDATION DES DONNÉES
+# --------------------------------------------------------------
+# Marshmallow : valide les données envoyées par le frontend
+# (ex: email valide, mot de passe assez fort)
+marshmallow==3.20.1
+
+# --------------------------------------------------------------
+# 4. SÉCURITÉ
+# --------------------------------------------------------------
+# PyJWT : crée et vérifie les tokens JWT (authentification)
+PyJWT==2.8.0
+
+# bcrypt : hache les mots de passe (les rend illisibles)
+bcrypt==4.0.1
+
+# --------------------------------------------------------------
+# 5. CONFIGURATION
+# --------------------------------------------------------------
+# python-dotenv : lit le fichier .env pour charger les variables secrètes
+python-dotenv==1.0.0
+
+# --------------------------------------------------------------
+# 6. TESTS (optionnel mais recommandé)
+# --------------------------------------------------------------
+# pytest : framework de tests
+pytest==7.4.0
+
+# --------------------------------------------------------------
+# 7. UTILITAIRES
+# --------------------------------------------------------------
+# requests : pour faire des appels HTTP (ex: Google Login)
+requests==2.31.0
+
+flask-sqlalchemy==3.0.5
+
+python-dateteutil==2.8.2
+
+gunicorn==21.2.0

@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<!--
+    ===================================================================
+    expenses.html - Gestion des dépenses (CRUD complet)
+    AUTEUR : Quick Agur
+    DATE : 2026-05-22
+    VERSION : 6.0 (traduction complète des catégories)
+    ===================================================================
+    BUT : Permettre à l'utilisateur de gérer ses dépenses.
+    ===================================================================
+    FONCTIONNALITÉS :
+        - Ajouter une dépense (modal)
+        - Modifier une dépense (modal pré-rempli)
+        - Supprimer une dépense (confirmation)
+        - Pagination (10 par page)
+        - Thème clair/sombre/système
+        - Internationalisation (i18n) : 6 langues ONU
+        - Traduction des catégories dans la liste déroulante
+    ===================================================================
+    STRUCTURE DE LA PAGE :
+        - Header : barre de navigation (identique à toutes les pages)
+        - Tableau des dépenses : affiche la liste paginée
+        - Modal d'ajout/modification : formulaire avec catégories traduites
+        - Modal de confirmation suppression
+    ===================================================================
+    NOTES POUR LE DÉVELOPPEUR (dans 2 ans) :
+        - Les attributs data-i18n traduisent les textes statiques
+        - Les <option> des listes déroulantes ont data-i18n pour traduire l'affichage
+        - La valeur (value) reste en français pour le backend
+        - Le titre du modal est traduit dynamiquement par expenses.js (fonction t())
+        - Le thème est géré par localStorage et la classe .dark-mode
+    ===================================================================
+-->
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <!-- Le titre de la page sera traduit dynamiquement par i18n.js -->
+    <title data-i18n="expenses.title">Finance Flow - Dépenses</title>
+    
+    <!-- ========================================================== -->
+    <!-- 1. FONT AWESOME (local) : icônes vectorielles              -->
+    <!-- 1. FONT AWESOME (local) : icônes vectorielles              -->
+    <!--    Préféré au CDN pour l'indépendance réseau              -->
+   <!-- ========================================================== -->
+    <link rel="stylesheet" href="css/all.min.css">
+    
+    <!-- ========================================================== -->
+    <!-- 2. STYLES CSS (intégrés pour une seule page cohérente)     -->
+    <!-- 2. STYLES CSS (intégrés pour une seule page cohérente)     -->
+    <!--    Les variables CSS permettent le thème clair/sombre      -->
+    <!-- ========================================================== -->
+    <style>
+        /* ----------------------------------------------------------
+           RESET & VARIABLES (thème CLAIR par défaut)
+        ---------------------------------------------------------- */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        :root {
+            --primary: #00c853;
+            --primary-dark: #009624;
+            --primary-light: #e8f5e9;
+            --text-dark: #1a1a1a;
+            --text-gray: #6c757d;
+            --text-muted: #9ca3af;
+            --border: #e9ecef;
+            --border-light: #f1f3f5;
+            --bg-page: #f8f9fa;
+            --card-bg: #ffffff;
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.06);
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --danger: #ef4444;
+            --danger-dark: #dc2626;
+            --info: #3b82f6;
+        }
+        
+        /* ----------------------------------------------------------
+           THÈME SOMBRE (activé par la classe .dark-mode sur <body>)
+        ---------------------------------------------------------- */
+        body.dark-mode {
+            --text-dark: #f1f5f9;
+            --text-gray: #94a3b8;
+            --text-muted: #64748b;
+            --border: #334155;
+            --border-light: #334155;
+            --bg-page: #0f172a;
+            --card-bg: #1e293b;
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.4);
+        }
+        
+        body {
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-page);
+            color: var(--text-dark);
+            transition: background 0.2s, color 0.2s;
+        }
+        
+        .container { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+        
+        /* ----------------------------------------------------------
+           HEADER (barre de navigation)
+        ---------------------------------------------------------- */
+        .header {
+            background: var(--card-bg);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(8px);
+        }
+        
+        .nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 0;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        
+        .logo { display: flex; align-items: center; gap: 10px; }
+        .logo i { font-size: 28px; color: var(--primary); }
+        .logo span { font-size: 20px; font-weight: 700; }
+        
+        .nav-links { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+        .nav-links a {
+            text-decoration: none;
+            color: var(--text-gray);
+            font-weight: 500;
+            transition: 0.2s;
+        }
+        .nav-links a:hover, .nav-links a.active { color: var(--primary); }
+        
+        .logout-btn {
+            background: none;
+            border: none;
+            color: var(--danger);
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .logout-btn:hover { color: var(--danger-dark); }
+        
+        /* ----------------------------------------------------------
+           EN-TÊTE DE PAGE + BOUTONS
+        ---------------------------------------------------------- */
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 32px 0 24px;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+        
+        .page-title {
+            font-size: 24px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .page-title i { color: var(--primary); font-size: 28px; }
+        
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: var(--radius-md);
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: 0.2s;
+        }
+        .btn-primary:hover { background: var(--primary-dark); transform: translateY(-1px); }
+        
+        .btn-secondary {
+            background: var(--bg-page);
+            border: 1px solid var(--border);
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        .btn-danger:hover { background: var(--danger-dark); }
+        
+        /* ----------------------------------------------------------
+           TABLEAU DES DÉPENSES
+        ---------------------------------------------------------- */
+        .table-container {
+            background: var(--card-bg);
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border);
+            overflow-x: auto;
+            margin-bottom: 24px;
+        }
+        
+        table { width: 100%; border-collapse: collapse; }
+        
+        th {
+            text-align: left;
+            padding: 16px;
+            background: var(--bg-page);
+            font-weight: 600;
+            font-size: 13px;
+            color: var(--text-gray);
+            border-bottom: 1px solid var(--border);
+        }
+        
+        td {
+            padding: 16px;
+            border-bottom: 1px solid var(--border-light);
+            font-size: 14px;
+        }
+        
+        tr:hover { background: var(--bg-page); }
+        
+        .category-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            background: var(--primary-light);
+            color: var(--primary-dark);
+            border-radius: 20px;
+            font-size: 12px;
+        }
+        
+        .amount-negative { color: var(--danger); font-weight: 600; }
+        
+        .action-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 0 4px;
+        }
+        .edit-btn { color: var(--info); }
+        .delete-btn { color: var(--danger); }
+        
+        /* ----------------------------------------------------------
+           PAGINATION
+        ---------------------------------------------------------- */
+        .pagination {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px;
+            border-top: 1px solid var(--border);
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        
+        .page-btn {
+            padding: 6px 12px;
+            border: 1px solid var(--border);
+            background: var(--card-bg);
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        .page-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        
+        /* ----------------------------------------------------------
+           MODALS
+        ---------------------------------------------------------- */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal.show { display: flex; }
+        
+        .modal-content {
+            background: var(--card-bg);
+            border-radius: var(--radius-lg);
+            width: 100%;
+            max-width: 520px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        
+        .modal-header, .modal-footer {
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .modal-footer {
+            border-top: 1px solid var(--border);
+            justify-content: flex-end;
+            gap: 12px;
+        }
+        
+        /* ----------------------------------------------------------
+           FORMULAIRES
+        ---------------------------------------------------------- */
+        .form-group { margin-bottom: 20px; }
+        label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 8px; }
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--card-bg);
+            color: var(--text-dark);
+        }
+        
+        /* ----------------------------------------------------------
+           NOTIFICATIONS TOAST
+        ---------------------------------------------------------- */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: var(--card-bg);
+            padding: 12px 20px;
+            border-radius: 12px;
+            box-shadow: var(--shadow-md);
+            border-left: 4px solid var(--primary);
+            z-index: 1100;
+            animation: slideIn 0.3s ease;
+        }
+        
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        @media (max-width: 768px) {
+            .container { padding: 0 16px; }
+            .nav { flex-direction: column; }
+            th, td { padding: 12px; }
+        }
+    </style>
+</head>
+<body>
+    
+    <!-- ========================================================== -->
+    <!-- HEADER : BARRE DE NAVIGATION                               -->
+    <!--  HEADER : BARRE DE NAVIGATION                               -->
+    <!--  Les liens utilisent data-i18n pour la traduction          -->
+    <!-- ========================================================== -->
+    <header class="header">
+        <div class="container">
+            <nav class="nav">
+                <div class="logo">
+                    <i class="fas fa-coins"></i>
+                    <span>Finance Flow</span>
+                </div>
+                <div class="nav-links">
+                    <a href="index.html" data-i18n="nav.dashboard">Dashboard</a>
+                    <a href="expenses.html" class="active" data-i18n="nav.expenses">Dépenses</a>
+                    <a href="income.html" data-i18n="nav.income">Revenus</a>
+                    <a href="savings.html" data-i18n="nav.savings">Épargne</a>
+                    <a href="import.html" data-i18n="nav.import">Import</a>
+                    <a href="export.html" data-i18n="nav.export">Export</a>
+                    <a href="investments.html" data-i18n="nav.investments">Investissements</a>
+                    <a href="notifications.html" data-i18n="nav.notifications">Notifications</a>
+                    <a href="profile.html" data-i18n="nav.profile">Profil</a>
+                    <button id="logoutBtn" class="logout-btn" data-i18n="nav.logout">
+                        <i class="fas fa-sign-out-alt"></i> Déconnexion
+                    </button>
+                </div>
+            </nav>
+        </div>
+    </header>
+    
+    <!-- ========================================================== -->
+    <!-- CONTENU PRINCIPAL                                          -->
+   <!-- ========================================================== -->
+    <main class="container">
+        
+        <!-- En-tête + bouton ajout -->
+        <div class="page-header">
+            <div class="page-title">
+                <i class="fas fa-shopping-cart"></i>
+                <span data-i18n="expenses.title">Mes dépenses</span>
+            </div>
+            <button id="addExpenseBtn" class="btn-primary" data-i18n="expenses.add">
+                <i class="fas fa-plus"></i> Ajouter une dépense
+            </button>
+        </div>
+        
+        <!-- Tableau des dépenses -->
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th data-i18n="expenses.date">Date</th>
+                        <th data-i18n="expenses.category">Catégorie</th>
+                        <th data-i18n="expenses.description">Description</th>
+                        <th data-i18n="expenses.location">Lieu</th>
+                        <th data-i18n="expenses.amount">Montant</th>
+                        <th data-i18n="expenses.actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="expensesList">
+                    <tr>
+                        <td colspan="6" style="text-align:center; padding:48px;">
+                            <i class="fas fa-spinner fa-spin"></i>
+                            <span data-i18n="common.loading">Chargement...</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            
+            <!-- Pagination -->
+            <div class="pagination">
+                <div class="pagination-info" id="pageInfo">Affichage de 0 dépenses</div>
+                <div class="pagination-buttons">
+                    <button id="prevPage" class="page-btn" disabled>
+                        <i class="fas fa-chevron-left"></i>
+                        <span data-i18n="common.previous">Précédent</span>
+                    </button>
+                    <button id="nextPage" class="page-btn" disabled>
+                        <span data-i18n="common.next">Suivant</span>
+                        <i class="fas fa-chevron-right"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+    </main>
+    
+    <!-- ========================================================== -->
+    <!-- MODAL : AJOUTER / MODIFIER UNE DÉPENSE                     -->
+    <!-- ========================================================== -->
+    <div id="expenseModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <!-- ⚠️ PAS de data-i18n ici car le titre est géré dynamiquement par expenses.js -->
+                <div class="modal-title" id="modalTitle">Ajouter une dépense</div>
+                <button class="close-modal" id="closeModalBtn" data-i18n-title="common.close">&times;</button>
+            </div>
+            <form id="expenseForm">
+                <div class="modal-body">
+                    <input type="hidden" id="expense_id">
+                    
+                    <!-- Liste déroulante des catégories (traduites via data-i18n) -->
+                    <!-- ⚠️ La valeur (value) reste en français pour le backend -->
+                    <div class="form-group">
+                        <label data-i18n="expenses.category">Catégorie *</label>
+                        <select id="category_name" required>
+                            <option value="" data-i18n="common.select">Sélectionnez</option>
+                            <option value="Alimentation" data-i18n="expenses.category_alimentation">Alimentation</option>
+                            <option value="Transport" data-i18n="expenses.category_transport">Transport</option>
+                            <option value="Logement" data-i18n="expenses.category_logement">Logement</option>
+                            <option value="Loisirs" data-i18n="expenses.category_loisirs">Loisirs</option>
+                            <option value="Santé" data-i18n="expenses.category_sante">Santé</option>
+                            <option value="Habillement" data-i18n="expenses.category_habillement">Habillement</option>
+                            <option value="Éducation" data-i18n="expenses.category_education">Éducation</option>
+                            <option value="Assurances" data-i18n="expenses.category_assurances">Assurances</option>
+                            <option value="Impôts" data-i18n="expenses.category_impots">Impôts</option>
+                            <option value="Divers" data-i18n="expenses.category_divers">Divers</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label data-i18n="expenses.amount">Montant (€) *</label>
+                        <input type="number" id="amount" step="0.01" min="0.01" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label data-i18n="expenses.description">Description</label>
+                        <input type="text" id="description" data-i18n-placeholder="expenses.description_placeholder" placeholder="Ex: Courses Carrefour">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label data-i18n="expenses.date">Date *</label>
+                        <input type="date" id="expense_date" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label data-i18n="expenses.location">Lieu</label>
+                        <input type="text" id="location" data-i18n-placeholder="expenses.location_placeholder" placeholder="Ex: Carrefour Bercy">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label data-i18n="expenses.payment_method">Moyen de paiement</label>
+                        <select id="payment_method">
+                            <option value="card" data-i18n="expenses.card">Carte bancaire</option>
+                            <option value="cash" data-i18n="expenses.cash">Espèces</option>
+                            <option value="transfer" data-i18n="expenses.transfer">Virement</option>
+                            <option value="other" data-i18n="expenses.other">Autre</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" id="cancelModalBtn" class="btn-secondary" data-i18n="common.cancel">Annuler</button>
+                    <button type="submit" class="btn-primary" data-i18n="common.save">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- ========================================================== -->
+    <!-- MODAL : CONFIRMER LA SUPPRESSION                           -->
+    <!-- ========================================================== -->
+    <div id="deleteModal" class="modal">
+        <div class="modal-content" style="max-width:400px;">
+            <div class="modal-header">
+                <div class="modal-title" data-i18n="common.confirm_delete">Confirmer la suppression</div>
+                <button class="close-modal" id="closeDeleteModalBtn" data-i18n-title="common.close">&times;</button>
+            </div>
+            <div class="modal-body" style="text-align:center;">
+                <i class="fas fa-exclamation-triangle" style="font-size:48px; color:var(--danger); margin-bottom:16px;"></i>
+                <p data-i18n="expenses.delete_confirm">Êtes-vous sûr de vouloir supprimer cette dépense ?</p>
+                <p style="font-size:13px;" data-i18n="common.irreversible">Cette action est irréversible.</p>
+            </div>
+            <div class="modal-footer" style="justify-content:center;">
+                <button id="cancelDeleteBtn" class="btn-secondary" data-i18n="common.cancel">Annuler</button>
+                <button id="confirmDeleteBtn" class="btn-danger" data-i18n="common.delete">Supprimer</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- ========================================================== -->
+    <!-- SCRIPTS JAVASCRIPT                                         -->
+    <!--  SCRIPTS JAVASCRIPT                                         -->
+    <!--  Ordre IMPORTANT (ne pas modifier) :                       -->
+    <!--    1. Utilitaires (storage, formatters, validators, i18n)  -->
+    <!--    2. API client                                           -->
+    <!--    3. Modules fonctionnels (auth, expenses)                -->
+    <!--    4. Point d'entrée (app.js)                              -->
+    <!-- ========================================================== -->
+    <script src="js/utils/storage.js"></script>
+    <script src="js/utils/formatters.js"></script>
+    <script src="js/utils/validators.js"></script>
+    <script src="js/utils/i18n.js"></script>
+    <script src="js/api/client.js"></script>
+    <script src="js/modules/auth.js"></script>
+    <script src="js/modules/expenses.js"></script>
+    <script src="js/app.js"></script>
+    
+    <!-- ========================================================== -->
+    <!-- SCRIPT DE GESTION DU THÈME (localStorage + système)       -->
+    <!--========================================================== -->
+    <script>
+        (function() {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'dark') {
+                document.body.classList.add('dark-mode');
+            } else if (savedTheme === 'light') {
+                document.body.classList.remove('dark-mode');
+            } else if (savedTheme === 'system') {
+                const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                if (isDark) document.body.classList.add('dark-mode');
+                else document.body.classList.remove('dark-mode');
+            }
+            
+            window.addEventListener('storage', (e) => {
+                if (e.key === 'theme') {
+                    const newTheme = e.newValue;
+                    if (newTheme === 'dark') {
+                        document.body.classList.add('dark-mode');
+                    } else if (newTheme === 'light') {
+                        document.body.classList.remove('dark-mode');
+                    } else if (newTheme === 'system') {
+                        const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                        if (isDark) document.body.classList.add('dark-mode');
+                        else document.body.classList.remove('dark-mode');
+                    }
+                }
+            });
+            
+            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+                const current = localStorage.getItem('theme');
+                if (current === 'system') {
+                    const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                    if (isDark) document.body.classList.add('dark-mode');
+                    else document.body.classList.remove('dark-mode');
+                }
+            });
+        })();
+    </script>
+    
+</body>
+</html>

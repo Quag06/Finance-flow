@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<!--
+    ===================================================================
+    login.html - Page de connexion (avec sélecteur de langue)
+    AUTEUR : Quick Agur
+    DATE : 2026-05-23
+    VERSION : 4.0 (i18n complet + sélecteur de langue + sécurité)
+    ===================================================================
+    BUT : Permettre à l'utilisateur de se connecter à son compte.
+          Après connexion réussie, redirection vers index.html (dashboard).
+          L'utilisateur peut choisir sa langue AVANT de se connecter.
+    ===================================================================
+    DIFFÉRENCES AVEC LES PAGES PROTÉGÉES :
+        1. Page PUBLIQUE (pas besoin de token JWT)
+        2. Pas de vérification d'authentification
+        3. La langue est chargée depuis localStorage ou par défaut (fr)
+        4. Sélecteur de langue visible en haut à droite
+        5. Pas d'appel à l'API /preferences (pas de token)
+    ===================================================================
+    SÉCURITÉ DANS CE FICHIER :
+        1. Validation des champs avant envoi
+        2. Désactivation du bouton pendant l'envoi (anti-double soumission)
+        3. Affichage des erreurs sans injection XSS (textContent)
+        4. Token JWT stocké dans localStorage après connexion
+        5. Liste blanche des langues autorisées (évite les injections)
+        6. Utilisation de textContent (pas innerHTML) pour les traductions
+    ===================================================================
+    NOTES POUR LE DÉVELOPPEUR (dans 2 ans) :
+        - Les attributs data-i18n traduisent les textes statiques
+        - Les messages d'erreur sont traduits dynamiquement par la fonction t()
+        - La langue est lue depuis localStorage (préférence sauvegardée)
+        - Le sélecteur de langue change la langue immédiatement (avec rechargement)
+        - La classe 'rtl' est ajoutée au body pour l'arabe (direction droite→gauche)
+        - i18n.js est chargé pour la traduction, mais pas app.js
+    ===================================================================
+-->
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <title data-i18n="login.title">Finance Flow - Connexion</title>
+
+    <!-- ========================================================== -->
+    <!-- 1. FONT AWESOME (local) : icônes vectorielles              -->
+    <!-- ========================================================== -->
+    <link rel="stylesheet" href="css/all.min.css" />
+
+    <!-- ========================================================== -->
+    <!-- 2. STYLES CSS (intégrés pour une seule page cohérente)     -->
+    <!-- ========================================================== -->
+    <style>
+      /* ----------------------------------------------------------
+           RESET & VARIABLES (thème CLAIR par défaut)
+        ---------------------------------------------------------- */
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      :root {
+        --primary: #00c853;
+        --primary-dark: #009624;
+        --primary-light: #e8f5e9;
+        --text-dark: #1a1a1a;
+        --text-gray: #6c757d;
+        --border: #e9ecef;
+        --bg-page: #f8f9fa;
+        --card-bg: #ffffff;
+        --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.04);
+        --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.06);
+        --radius-md: 12px;
+        --radius-lg: 16px;
+        --transition: all 0.2s ease;
+        --danger: #ef4444;
+        --danger-dark: #dc2626;
+      }
+
+      /* ----------------------------------------------------------
+           STYLES RTL (pour l'arabe)
+           La classe .rtl est ajoutée automatiquement par i18n.js
+        ---------------------------------------------------------- */
+      body.rtl {
+        direction: rtl;
+        text-align: right;
+      }
+
+      body.rtl .form-group i {
+        margin-left: 6px;
+        margin-right: 0;
+      }
+
+      body.rtl .language-selector {
+        right: auto;
+        left: 20px;
+      }
+
+      /* ----------------------------------------------------------
+           STYLES GLOBAUX
+        ---------------------------------------------------------- */
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          Helvetica, Arial, sans-serif;
+        background-color: var(--bg-page);
+        color: var(--text-dark);
+        line-height: 1.5;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        position: relative;
+      }
+
+      /* ----------------------------------------------------------
+           SÉLECTEUR DE LANGUE (en haut à droite)
+        ---------------------------------------------------------- */
+      .language-selector {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        z-index: 1000;
+      }
+
+      .language-selector select {
+        padding: 8px 12px;
+        border-radius: var(--radius-md);
+        border: 1px solid var(--border);
+        background: var(--card-bg);
+        color: var(--text-dark);
+        font-size: 14px;
+        cursor: pointer;
+        transition: var(--transition);
+        outline: none;
+      }
+
+      .language-selector select:hover {
+        border-color: var(--primary);
+      }
+
+      .language-selector select:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(0, 200, 83, 0.1);
+      }
+
+      /* ----------------------------------------------------------
+           CARTE DE CONNEXION
+        ---------------------------------------------------------- */
+      .login-card {
+        background: var(--card-bg);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-md);
+        width: 100%;
+        max-width: 440px;
+        padding: 40px 32px;
+        transition: var(--transition);
+      }
+
+      .login-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+      }
+
+      /* Logo et titre */
+      .logo-wrapper {
+        text-align: center;
+        margin-bottom: 32px;
+      }
+
+      .logo-icon {
+        font-size: 48px;
+        color: var(--primary);
+        margin-bottom: 12px;
+      }
+
+      h1 {
+        font-size: 28px;
+        font-weight: 600;
+        color: var(--text-dark);
+        margin-bottom: 8px;
+      }
+
+      .subtitle {
+        color: var(--text-gray);
+        font-size: 14px;
+      }
+
+      /* Formulaires */
+      .form-group {
+        margin-bottom: 24px;
+      }
+
+      label {
+        display: block;
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--text-dark);
+        margin-bottom: 8px;
+      }
+
+      input {
+        width: 100%;
+        padding: 12px 16px;
+        font-size: 15px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        background: var(--card-bg);
+        transition: var(--transition);
+        outline: none;
+      }
+
+      input:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(0, 200, 83, 0.1);
+      }
+
+      /* Bouton principal */
+      .btn-primary {
+        width: 100%;
+        padding: 14px;
+        background: var(--primary);
+        color: white;
+        border: none;
+        border-radius: var(--radius-md);
+        font-size: 16px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: var(--transition);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+
+      .btn-primary:hover {
+        background: var(--primary-dark);
+        transform: translateY(-1px);
+      }
+
+      .btn-primary:disabled {
+        background: #ccc;
+        cursor: not-allowed;
+        transform: none;
+      }
+
+      /* Lien vers l'inscription */
+      .register-link {
+        text-align: center;
+        margin-top: 28px;
+        font-size: 14px;
+        color: var(--text-gray);
+      }
+
+      .register-link a {
+        color: var(--primary);
+        text-decoration: none;
+        font-weight: 500;
+        transition: var(--transition);
+      }
+
+      .register-link a:hover {
+        text-decoration: underline;
+      }
+
+      /* Message d'erreur */
+      .error-message {
+        background-color: #fef2f2;
+        border-left: 4px solid var(--danger);
+        padding: 12px 16px;
+        border-radius: var(--radius-md);
+        margin-top: 20px;
+        font-size: 14px;
+        color: #b91c1c;
+        display: none;
+      }
+
+      .error-message.show {
+        display: block;
+      }
+
+      /* Responsive */
+      @media (max-width: 480px) {
+        .login-card {
+          padding: 32px 24px;
+        }
+        h1 {
+          font-size: 24px;
+        }
+        .logo-icon {
+          font-size: 40px;
+        }
+        .language-selector {
+          top: 10px;
+          right: 10px;
+        }
+        body.rtl .language-selector {
+          right: auto;
+          left: 10px;
+        }
+      }
+
+      /* Animation de chargement */
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .fa-spinner {
+        animation: spin 0.8s linear infinite;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ========================================================== -->
+    <!-- SÉLECTEUR DE LANGUE (en haut à droite)                     -->
+    <!-- ========================================================== -->
+    <div class="language-selector">
+      <select id="langSelect" aria-label="Sélecteur de langue">
+        <option value="fr">🇫🇷 Français</option>
+        <option value="en">🇬🇧 English</option>
+        <option value="es">🇪🇸 Español</option>
+        <option value="ar">🇸🇦 العربية</option>
+        <option value="zh">🇨🇳 中文</option>
+        <option value="ru">🇷🇺 Русский</option>
+      </select>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- CARTE DE CONNEXION                                         -->
+    <!-- Les attributs data-i18n traduisent les textes statiques    -->
+    <!-- ========================================================== -->
+    <div class="login-card">
+      <!-- Logo et titre -->
+      <div class="logo-wrapper">
+        <i class="fas fa-coins logo-icon"></i>
+        <h1 data-i18n="login.welcome">Finance Flow</h1>
+        <p class="subtitle" data-i18n="login.subtitle">
+          Connectez-vous à votre compte
+        </p>
+      </div>
+
+      <!-- ====================================================== -->
+      <!-- FORMULAIRE DE CONNEXION                                -->
+      <!-- id="loginForm" : utilisé par auth.js                   -->
+      <!-- ====================================================== -->
+      <form id="loginForm">
+        <!-- Champ : Email ou pseudo -->
+        <div class="form-group">
+          <label for="identifier">
+            <i
+              class="fas fa-envelope"
+              style="margin-right: 6px; font-size: 12px"
+            ></i>
+            <span data-i18n="login.email_or_pseudo">Email ou pseudo</span>
+          </label>
+          <input
+            type="text"
+            id="identifier"
+            name="identifier"
+            data-i18n-placeholder="login.email_or_pseudo_placeholder"
+            placeholder="ex: jean@email.com ou jean_dupont"
+            autocomplete="username"
+            required
+          />
+        </div>
+
+        <!-- Champ : Mot de passe -->
+        <div class="form-group">
+          <label for="password">
+            <i
+              class="fas fa-lock"
+              style="margin-right: 6px; font-size: 12px"
+            ></i>
+            <span data-i18n="login.password">Mot de passe</span>
+          </label>
+          <input
+            type="password"
+            id="password"
+            name="password"
+            data-i18n-placeholder="login.password_placeholder"
+            placeholder="••••••••"
+            autocomplete="current-password"
+            required
+          />
+        </div>
+
+        <!-- Bouton de connexion -->
+        <button type="submit" class="btn-primary" id="loginBtn">
+          <i class="fas fa-arrow-right-to-bracket"></i>
+          <span data-i18n="login.login_button">Se connecter</span>
+        </button>
+      </form>
+
+      <!-- Lien vers l'inscription -->
+      <div class="register-link">
+        <span data-i18n="login.no_account">Pas encore de compte ?</span>
+        <a href="register.html" data-i18n="login.register_link">S'inscrire</a>
+      </div>
+
+      <!-- Zone d'affichage des erreurs -->
+      <div id="errorMessage" class="error-message"></div>
+    </div>
+
+    <!-- ========================================================== -->
+    <!-- SCRIPTS JAVASCRIPT                                         -->
+    <!-- ========================================================== -->
+    <!-- Ordre IMPORTANT :                                          -->
+    <!--   1. Utilitaires (storage, formatters, validators, i18n)  -->
+    <!--   2. API client                                           -->
+    <!--   3. Module d'authentification (contient la fonction login)-->
+    <!--   4. Gestionnaire du sélecteur de langue                   -->
+    <!--   ⚠️ PAS de app.js sur login.html (évite boucle)          -->
+    <!-- ========================================================== -->
+    <script src="js/utils/storage.js"></script>
+    <script src="js/utils/formatters.js"></script>
+    <script src="js/utils/validators.js"></script>
+    <script src="js/utils/i18n.js"></script>
+    <script src="js/api/client.js"></script>
+    <script src="js/modules/auth.js"></script>
+
+    <!-- ========================================================== -->
+    <!-- SCRIPT D'INITIALISATION DE LA LANGUE (PAGE PUBLIQUE)      -->
+    <!-- Ce script gère :                                          -->
+    <!--   1. Le chargement initial de la langue                   -->
+    <!--   2. Le changement de langue via le sélecteur             -->
+    <!--   3. La synchronisation avec localStorage                 -->
+    <!-- ========================================================== -->
+    <script>
+      (function () {
+        // ------------------------------------------------------
+        // 1. LISTE BLANCHE DES LANGUES AUTORISÉES (SÉCURITÉ)
+        // ------------------------------------------------------
+        const ALLOWED_LANGUAGES = ["fr", "en", "es", "ar", "zh", "ru"];
+
+        // ------------------------------------------------------
+        // 2. FONCTION POUR VALIDER UNE LANGUE
+        // ------------------------------------------------------
+        function isValidLanguage(lang) {
+          return ALLOWED_LANGUAGES.includes(lang);
+        }
+
+        // ------------------------------------------------------
+        // 3. FONCTION POUR CHARGER LA LANGUE INITIALE
+        // ------------------------------------------------------
+        async function initPublicLanguage() {
+          // Étape 1 : Lire la langue depuis localStorage
+          let langToLoad = localStorage.getItem("language");
+
+          // Étape 2 : Vérifier que la langue est autorisée
+          if (!langToLoad || !isValidLanguage(langToLoad)) {
+            langToLoad = "fr"; // Fallback vers français
+          }
+
+          // Étape 3 : Mettre à jour le sélecteur de langue
+          const langSelect = document.getElementById("langSelect");
+          if (langSelect) {
+            langSelect.value = langToLoad;
+          }
+
+          // Étape 4 : Charger la langue (si la fonction existe)
+          if (typeof loadLanguage === "function") {
+            try {
+              await loadLanguage(langToLoad);
+            } catch (error) {
+              console.error("Erreur lors du chargement de la langue:", error);
+            }
+          } else {
+            console.warn("loadLanguage non disponible, i18n.js non chargé");
+          }
+        }
+
+        // ------------------------------------------------------
+        // 4. FONCTION POUR CHANGER DE LANGUE (appelée par le sélecteur)
+        // ------------------------------------------------------
+        async function changeLanguage(lang) {
+          // Étape 1 : Valider la langue
+          if (!isValidLanguage(lang)) {
+            console.warn(`Langue non autorisée : ${lang}`);
+            return;
+          }
+
+          // Étape 2 : Sauvegarder dans localStorage
+          localStorage.setItem("language", lang);
+
+          // Étape 3 : Charger la nouvelle langue
+          if (typeof loadLanguage === "function") {
+            try {
+              await loadLanguage(lang);
+            } catch (error) {
+              console.error("Erreur lors du changement de langue:", error);
+            }
+          }
+
+          // Étape 4 : Recharger la page pour appliquer tous les changements
+          // Un petit délai permet à la traduction de s'appliquer proprement
+          setTimeout(() => {
+            location.reload();
+          }, 150);
+        }
+
+        // ------------------------------------------------------
+        // 5. ATTACHER L'ÉCOUTEUR D'ÉVÉNEMENT AU SÉLECTEUR
+        // ------------------------------------------------------
+        function attachLanguageSelectorListener() {
+          const langSelect = document.getElementById("langSelect");
+          if (langSelect) {
+            langSelect.addEventListener("change", async (e) => {
+              const newLang = e.target.value;
+              await changeLanguage(newLang);
+            });
+          }
+        }
+
+        // ------------------------------------------------------
+        // 6. DÉMARRER L'INITIALISATION QUAND LA PAGE EST PRÊTE
+        // ------------------------------------------------------
+        document.addEventListener("DOMContentLoaded", async () => {
+          await initPublicLanguage();
+          attachLanguageSelectorListener();
+        });
+      })();
+    </script>
+  </body>
+</html>

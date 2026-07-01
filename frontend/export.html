@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<!--
+    ===================================================================
+    export.html - Export CSV/PDF (dépenses, revenus, épargne)
+    AUTEUR : Quick Agur
+    DATE : 2026-05-24
+    VERSION : 1.0 (première version complète)
+    ===================================================================
+    BUT : Permettre à l'utilisateur d'exporter ses données financières
+          au format CSV (lisible par Excel) ou PDF (pour archivage).
+    ===================================================================
+    FONCTIONNALITÉS :
+        - Choix du type de données : Dépenses / Revenus / Épargne
+        - Filtrage par période (date de début et date de fin)
+        - Filtrage par catégorie (pour dépenses et revenus)
+        - Export au format CSV (téléchargement direct)
+        - Export au format PDF (simulation pour V1, complet pour V3)
+        - Thème clair/sombre (classe .dark-mode)
+        - Internationalisation (i18n) : 6 langues ONU
+        - Support RTL pour l'arabe (classe .rtl)
+    ===================================================================
+    SÉCURITÉ DANS CE FICHIER :
+        1. Validation des dates (début <= fin)
+        2. Échappement des caractères spéciaux dans les exports
+        3. Désactivation des boutons pendant l'export
+        4. Utilisation de textContent (pas innerHTML) pour les messages
+    ===================================================================
+    NOTES POUR LE DÉVELOPPEUR (dans 2 ans) :
+        - Les attributs data-i18n traduisent les textes statiques
+        - La logique d'export est dans js/modules/export.js
+        - Les endpoints API sont :
+            - GET /api/exports/expenses/csv (dépenses)
+            - GET /api/exports/income/csv (revenus)
+            - GET /api/exports/savings/csv (épargne)
+        - Le PDF est en version simplifiée (retourne 501 pour l'instant)
+        - Le backend routes/exports.py gère la génération des fichiers
+    ===================================================================
+-->
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title data-i18n="export.title">Finance Flow - Export</title>
+    
+    <!-- ========================================================== -->
+    <!-- 1. FONT AWESOME (local) : icônes vectorielles              -->
+    <!-- ========================================================== -->
+    <link rel="stylesheet" href="css/all.min.css">
+    
+    <!-- ========================================================== -->
+    <!-- 2. STYLES CSS (thème clair/sombre + RTL arabe)            -->
+    <!--    Inspiré de profile.html (formulaire avec sidebar)      -->
+    <!-- ========================================================== -->
+    <style>
+        /* ----------------------------------------------------------
+           RESET & VARIABLES (thème CLAIR par défaut)
+        ---------------------------------------------------------- */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        :root {
+            --primary: #00c853;
+            --primary-dark: #009624;
+            --primary-light: #e8f5e9;
+            --text-dark: #1a1a1a;
+            --text-gray: #6c757d;
+            --text-muted: #9ca3af;
+            --border: #e9ecef;
+            --border-light: #f1f3f5;
+            --bg-page: #f8f9fa;
+            --card-bg: #ffffff;
+            --bg-sidebar: #ffffff;
+            --bg-hover: #f1f3f5;
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.06);
+            --shadow-lg: 0 8px 24px rgba(0,0,0,0.08);
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --transition: all 0.2s ease;
+            --danger: #ef4444;
+            --danger-dark: #dc2626;
+            --success: #00c853;
+            --info: #3b82f6;
+            --warning: #f59e0b;
+        }
+        
+        /* ----------------------------------------------------------
+           THÈME SOMBRE (activé par la classe .dark-mode sur <body>)
+        ---------------------------------------------------------- */
+        body.dark-mode {
+            --text-dark: #f1f5f9;
+            --text-gray: #94a3b8;
+            --text-muted: #64748b;
+            --border: #334155;
+            --border-light: #334155;
+            --bg-page: #0f172a;
+            --card-bg: #1e293b;
+            --bg-sidebar: #1e293b;
+            --bg-hover: #334155;
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.4);
+            --shadow-lg: 0 8px 24px rgba(0,0,0,0.5);
+        }
+        
+        /* ----------------------------------------------------------
+           STYLES RTL (pour l'arabe)
+        ---------------------------------------------------------- */
+        body.rtl {
+            direction: rtl;
+            text-align: right;
+        }
+        
+        body.rtl .form-group i {
+            margin-left: 6px;
+            margin-right: 0;
+        }
+        
+        body.rtl .main-content {
+            margin-left: 0;
+            margin-right: 280px;
+        }
+        
+        body.rtl .sidebar {
+            border-right: none;
+            border-left: 1px solid var(--border);
+        }
+        
+        body.rtl .card-header i {
+            margin-left: 8px;
+            margin-right: 0;
+        }
+        
+        @media (max-width: 768px) {
+            body.rtl .main-content {
+                margin-right: 80px;
+                margin-left: 0;
+            }
+        }
+        
+        /* ----------------------------------------------------------
+           STYLES GLOBAUX
+        ---------------------------------------------------------- */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-page);
+            color: var(--text-dark);
+            line-height: 1.5;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        
+        /* ----------------------------------------------------------
+           LAYOUT (SIDEBAR + CONTENU) - identique à profile.html
+        ---------------------------------------------------------- */
+        .app-container {
+            display: flex;
+            min-height: 100vh;
+        }
+        
+        /* Sidebar (menu de navigation vertical) */
+        .sidebar {
+            width: 280px;
+            background: var(--bg-sidebar);
+            border-right: 1px solid var(--border);
+            padding: 24px 0;
+            position: fixed;
+            height: 100vh;
+            overflow-y: auto;
+            transition: var(--transition);
+        }
+        
+        .logo {
+            padding: 0 20px 24px 20px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .logo i {
+            font-size: 28px;
+            color: var(--primary);
+        }
+        
+        .logo span {
+            font-size: 20px;
+            font-weight: 700;
+        }
+        
+        .nav-menu {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding: 0 16px;
+        }
+        
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            border-radius: var(--radius-md);
+            color: var(--text-secondary);
+            text-decoration: none;
+            transition: var(--transition);
+            color: var(--text-gray);
+        }
+        
+        .nav-item:hover {
+            background: var(--bg-hover);
+            color: var(--primary);
+        }
+        
+        .nav-item.active {
+            background: var(--primary-light);
+            color: var(--primary);
+        }
+        
+        .nav-item i {
+            width: 20px;
+            font-size: 18px;
+        }
+        
+        .logout-item {
+            margin-top: 24px;
+            border-top: 1px solid var(--border);
+            padding-top: 16px;
+            cursor: pointer;
+            color: var(--danger);
+        }
+        
+        .logout-item:hover {
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--danger-dark);
+        }
+        
+        /* Contenu principal (à droite de la sidebar) */
+        .main-content {
+            flex: 1;
+            margin-left: 280px;
+            padding: 32px;
+        }
+        
+        /* ----------------------------------------------------------
+           EN-TÊTE DE PAGE
+        ---------------------------------------------------------- */
+        .page-header {
+            margin-bottom: 32px;
+        }
+        
+        .page-title {
+            font-size: 28px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .page-title i {
+            color: var(--primary);
+            font-size: 32px;
+        }
+        
+        /* ----------------------------------------------------------
+           CARTES DE FORMULAIRES (grille 2 colonnes comme profile.html)
+        ---------------------------------------------------------- */
+        .export-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 24px;
+        }
+        
+        .form-card {
+            background: var(--card-bg);
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border);
+            overflow: hidden;
+            transition: var(--transition);
+            animation: fadeIn 0.3s ease-out;
+        }
+        
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .card-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .card-header i {
+            font-size: 20px;
+            color: var(--primary);
+        }
+        
+        .card-header h2 {
+            font-size: 18px;
+            font-weight: 600;
+        }
+        
+        .card-body {
+            padding: 24px;
+        }
+        
+        /* ----------------------------------------------------------
+           FORMULAIRES
+        ---------------------------------------------------------- */
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 8px;
+            color: var(--text-dark);
+        }
+        
+        select, input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            font-size: 14px;
+            background: var(--card-bg);
+            color: var(--text-dark);
+            transition: var(--transition);
+            outline: none;
+        }
+        
+        select:focus, input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(0, 200, 83, 0.1);
+        }
+        
+        .form-row {
+            display: flex;
+            gap: 16px;
+        }
+        
+        .form-row .form-group {
+            flex: 1;
+            margin-bottom: 0;
+        }
+        
+        /* ----------------------------------------------------------
+           BOUTONS
+        ---------------------------------------------------------- */
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: var(--radius-md);
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: var(--transition);
+            width: 100%;
+            justify-content: center;
+        }
+        
+        .btn-primary:hover {
+            background: var(--primary-dark);
+            transform: translateY(-1px);
+        }
+        
+        .btn-primary:disabled {
+            background: var(--text-muted);
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .btn-secondary {
+            background: var(--bg-page);
+            border: 1px solid var(--border);
+            padding: 12px 20px;
+            border-radius: var(--radius-md);
+            font-weight: 500;
+            font-size: 14px;
+            cursor: pointer;
+            transition: var(--transition);
+            color: var(--text-dark);
+            width: 100%;
+            justify-content: center;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .btn-secondary:hover {
+            background: var(--border-light);
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 8px;
+        }
+        
+        .button-group .btn-primary,
+        .button-group .btn-secondary {
+            flex: 1;
+        }
+        
+        /* ----------------------------------------------------------
+           MESSAGE D'AIDE (pour PDF version simplifiée)
+        ---------------------------------------------------------- */
+        .info-message {
+            background: var(--primary-light);
+            border-left: 4px solid var(--primary);
+            padding: 12px 16px;
+            border-radius: var(--radius-md);
+            margin-top: 16px;
+            font-size: 13px;
+            color: var(--text-dark);
+        }
+        
+        .info-message i {
+            color: var(--primary);
+            margin-right: 8px;
+        }
+        
+        body.rtl .info-message {
+            border-left: none;
+            border-right: 4px solid var(--primary);
+        }
+        
+        body.rtl .info-message i {
+            margin-right: 0;
+            margin-left: 8px;
+        }
+        
+        /* ----------------------------------------------------------
+           RESPONSIVE
+        ---------------------------------------------------------- */
+        @media (max-width: 1024px) {
+            .export-grid {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 80px;
+            }
+            
+            .sidebar .logo span,
+            .sidebar .nav-item span {
+                display: none;
+            }
+            
+            .sidebar .logo {
+                justify-content: center;
+                padding: 0 0 24px 0;
+            }
+            
+            .sidebar .nav-item {
+                justify-content: center;
+                padding: 12px;
+            }
+            
+            .main-content {
+                margin-left: 80px;
+                padding: 16px;
+            }
+            
+            .form-row {
+                flex-direction: column;
+                gap: 20px;
+            }
+            
+            .form-row .form-group {
+                margin-bottom: 20px;
+            }
+            
+            .button-group {
+                flex-direction: column;
+            }
+        }
+        
+        /* ----------------------------------------------------------
+           TOAST NOTIFICATION
+        ---------------------------------------------------------- */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: var(--card-bg);
+            padding: 12px 20px;
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-lg);
+            border-left: 4px solid var(--primary);
+            z-index: 1100;
+            animation: slideIn 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .toast.success { border-left-color: var(--success); }
+        .toast.error { border-left-color: var(--danger); }
+        .toast.info { border-left-color: var(--info); }
+        
+        body.rtl .toast {
+            right: auto;
+            left: 24px;
+            border-left: none;
+            border-right: 4px solid var(--primary);
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        body.rtl .toast {
+            animation: slideInRTL 0.3s ease;
+        }
+        
+        @keyframes slideInRTL {
+            from {
+                transform: translateX(-100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    
+    <div class="app-container">
+        
+        <!-- ========================================================== -->
+        <!-- SIDEBAR (navigation principale) - identique à profile.html -->
+        <!-- ========================================================== -->
+        <aside class="sidebar">
+            <div class="logo">
+                <i class="fas fa-coins"></i>
+                <span>Finance Flow</span>
+            </div>
+            <nav class="nav-menu">
+                <a href="index.html" class="nav-item" data-i18n="nav.dashboard">
+                    <i class="fas fa-chart-line"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="expenses.html" class="nav-item" data-i18n="nav.expenses">
+                    <i class="fas fa-shopping-cart"></i>
+                    <span>Dépenses</span>
+                </a>
+                <a href="income.html" class="nav-item" data-i18n="nav.income">
+                    <i class="fas fa-euro-sign"></i>
+                    <span>Revenus</span>
+                </a>
+                <a href="savings.html" class="nav-item" data-i18n="nav.savings">
+                    <i class="fas fa-piggy-bank"></i>
+                    <span>Épargne</span>
+                </a>
+                <a href="import.html" class="nav-item" data-i18n="nav.import">
+                    <i class="fas fa-upload"></i>
+                    <span>Import CSV</span>
+                </a>
+                <a href="export.html" class="nav-item active" data-i18n="nav.export">
+                    <i class="fas fa-download"></i>
+                    <span>Export</span>
+                    
+                </a>
+                <a href="notifications.html" class="nav-item" data-i18n="nav.notifications">
+                    <i class="fas fa-bell"></i>
+                    <span>Notifications</span>
+
+                </a>
+                <a href="profile.html" class="nav-item" data-i18n="nav.profile">
+                    <i class="fas fa-user-circle"></i>
+                    <span>Profil</span>
+                </a>
+                <div id="logoutBtn" class="nav-item logout-item" data-i18n="nav.logout">
+                    <i class="fas fa-sign-out-alt"></i>
+                    <span>Déconnexion</span>
+                </div>
+            </nav>
+        </aside>
+        
+        <!-- ========================================================== -->
+        <!-- CONTENU PRINCIPAL                                          -->
+        <!-- ========================================================== -->
+        <main class="main-content">
+            
+            <!-- En-tête de page -->
+            <div class="page-header">
+                <div class="page-title">
+                    <i class="fas fa-download"></i>
+                    <span data-i18n="export.title">Export de données</span>
+                </div>
+            </div>
+            
+            <!-- Grille d'export (2 colonnes comme profile.html) -->
+            <div class="export-grid">
+                
+                <!-- ================================================== -->
+                <!-- CARTE 1 : EXPORT DES DÉPENSES                       -->
+                <!-- ================================================== -->
+                <div class="form-card">
+                    <div class="card-header">
+                        <i class="fas fa-shopping-cart"></i>
+                        <h2 data-i18n="export.expenses_title">Export des dépenses</h2>
+                    </div>
+                    <div class="card-body">
+                        
+                        <!-- Sélecteur de période -->
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label data-i18n="export.start_date">Date de début</label>
+                                <input type="date" id="expenses_start_date">
+                            </div>
+                            <div class="form-group">
+                                <label data-i18n="export.end_date">Date de fin</label>
+                                <input type="date" id="expenses_end_date">
+                            </div>
+                        </div>
+                        
+                        <!-- Sélecteur de catégorie -->
+                        <div class="form-group">
+                            <label data-i18n="export.category">Catégorie (optionnel)</label>
+                            <select id="expenses_category">
+                                <option value="" data-i18n="export.all_categories">Toutes les catégories</option>
+                                <option value="Alimentation" data-i18n="expenses.category_alimentation">Alimentation</option>
+                                <option value="Transport" data-i18n="expenses.category_transport">Transport</option>
+                                <option value="Logement" data-i18n="expenses.category_logement">Logement</option>
+                                <option value="Loisirs" data-i18n="expenses.category_loisirs">Loisirs</option>
+                                <option value="Santé" data-i18n="expenses.category_sante">Santé</option>
+                                <option value="Habillement" data-i18n="expenses.category_habillement">Habillement</option>
+                                <option value="Éducation" data-i18n="expenses.category_education">Éducation</option>
+                                <option value="Assurances" data-i18n="expenses.category_assurances">Assurances</option>
+                                <option value="Impôts" data-i18n="expenses.category_impots">Impôts</option>
+                                <option value="Divers" data-i18n="expenses.category_divers">Divers</option>
+                            </select>
+                        </div>
+                        
+                        <!-- Boutons d'export -->
+                        <div class="button-group">
+                            <button id="exportExpensesCsvBtn" class="btn-primary">
+                                <i class="fas fa-file-csv"></i> <span data-i18n="export.csv">CSV</span>
+                            </button>
+                            <button id="exportExpensesPdfBtn" class="btn-secondary">
+                                <i class="fas fa-file-pdf"></i> <span data-i18n="export.pdf">PDF</span>
+                            </button>
+                        </div>
+                        
+                        <!-- Message d'information pour PDF -->
+                        <div class="info-message">
+                            <i class="fas fa-info-circle"></i>
+                            <span data-i18n="export.pdf_note">Le format PDF sera disponible dans la version 3 de l'application. Pour l'instant, utilisez le format CSV.</span>
+                        </div>
+                        
+                    </div>
+                </div>
+                
+                <!-- ================================================== -->
+                <!-- CARTE 2 : EXPORT DES REVENUS                        -->
+                <!-- ================================================== -->
+                <div class="form-card">
+                    <div class="card-header">
+                        <i class="fas fa-euro-sign"></i>
+                        <h2 data-i18n="export.income_title">Export des revenus</h2>
+                    </div>
+                    <div class="card-body">
+                        
+                        <!-- Sélecteur de période -->
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label data-i18n="export.start_date">Date de début</label>
+                                <input type="date" id="income_start_date">
+                            </div>
+                            <div class="form-group">
+                                <label data-i18n="export.end_date">Date de fin</label>
+                                <input type="date" id="income_end_date">
+                            </div>
+                        </div>
+                        
+                        <!-- Sélecteur de catégorie -->
+                        <div class="form-group">
+                            <label data-i18n="export.category">Catégorie (optionnel)</label>
+                            <select id="income_category">
+                                <option value="" data-i18n="export.all_categories">Toutes les catégories</option>
+                                <option value="Salaire" data-i18n="income.category_salaire">Salaire</option>
+                                <option value="Freelance" data-i18n="income.category_freelance">Freelance</option>
+                                <option value="Investissements" data-i18n="income.category_investissements">Investissements</option>
+                                <option value="Cadeaux" data-i18n="income.category_cadeaux">Cadeaux</option>
+                                <option value="Remboursements" data-i18n="income.category_remboursements">Remboursements</option>
+                                <option value="Autres revenus" data-i18n="income.category_autres">Autres revenus</option>
+                            </select>
+                        </div>
+                        
+                        <!-- Boutons d'export -->
+                        <div class="button-group">
+                            <button id="exportIncomeCsvBtn" class="btn-primary">
+                                <i class="fas fa-file-csv"></i> <span data-i18n="export.csv">CSV</span>
+                            </button>
+                            <button id="exportIncomePdfBtn" class="btn-secondary">
+                                <i class="fas fa-file-pdf"></i> <span data-i18n="export.pdf">PDF</span>
+                            </button>
+                        </div>
+                        
+                        <!-- Message d'information pour PDF -->
+                        <div class="info-message">
+                            <i class="fas fa-info-circle"></i>
+                            <span data-i18n="export.pdf_note">Le format PDF sera disponible dans la version 3 de l'application. Pour l'instant, utilisez le format CSV.</span>
+                        </div>
+                        
+                    </div>
+                </div>
+                
+                <!-- ================================================== -->
+                <!-- CARTE 3 : EXPORT DE L'ÉPARGNE (objectifs)           -->
+                <!-- ================================================== -->
+                <div class="form-card">
+                    <div class="card-header">
+                        <i class="fas fa-piggy-bank"></i>
+                        <h2 data-i18n="export.savings_title">Export des objectifs d'épargne</h2>
+                    </div>
+                    <div class="card-body">
+                        
+                        <!-- Message d'information (pas de filtres pour l'épargne) -->
+                        <div class="info-message" style="margin-bottom: 16px;">
+                            <i class="fas fa-info-circle"></i>
+                            <span data-i18n="export.savings_note">L'export des objectifs d'épargne inclut tous vos objectifs avec leur progression actuelle.</span>
+                        </div>
+                        
+                        <!-- Boutons d'export -->
+                        <div class="button-group">
+                            <button id="exportSavingsCsvBtn" class="btn-primary">
+                                <i class="fas fa-file-csv"></i> <span data-i18n="export.csv">CSV</span>
+                            </button>
+                            <button id="exportSavingsPdfBtn" class="btn-secondary">
+                                <i class="fas fa-file-pdf"></i> <span data-i18n="export.pdf">PDF</span>
+                            </button>
+                        </div>
+                        
+                        <!-- Message d'information pour PDF -->
+                        <div class="info-message">
+                            <i class="fas fa-info-circle"></i>
+                            <span data-i18n="export.pdf_note">Le format PDF sera disponible dans la version 3 de l'application. Pour l'instant, utilisez le format CSV.</span>
+                        </div>
+                        
+                    </div>
+                </div>
+                
+                <!-- ================================================== -->
+                <!-- CARTE 4 : INFORMATION GÉNÉRALE                      -->
+                <!-- ================================================== -->
+                <div class="form-card">
+                    <div class="card-header">
+                        <i class="fas fa-question-circle"></i>
+                        <h2 data-i18n="export.info_title">Informations</h2>
+                    </div>
+                    <div class="card-body">
+                        
+                        <div class="info-message" style="margin-bottom: 16px; background: var(--bg-page);">
+                            <i class="fas fa-file-csv"></i>
+                            <span data-i18n="export.csv_info">Le format CSV est compatible avec Excel, Google Sheets et tous les tableurs. Il contient toutes les données brutes.</span>
+                        </div>
+                        
+                        <div class="info-message" style="margin-bottom: 16px; background: var(--bg-page);">
+                            <i class="fas fa-file-pdf"></i>
+                            <span data-i18n="export.pdf_info">Le format PDF est idéal pour l'archivage et l'impression. Version complète prévue pour la V3.</span>
+                        </div>
+                        
+                        <div class="info-message" style="background: var(--bg-page);">
+                            <i class="fas fa-filter"></i>
+                            <span data-i18n="export.filters_info">Utilisez les filtres par date et par catégorie pour exporter uniquement les données qui vous intéressent.</span>
+                        </div>
+                        
+                    </div>
+                </div>
+                
+            </div>
+            
+        </main>
+        
+    </div>
+    
+    <!-- ========================================================== -->
+    <!-- SCRIPTS JAVASCRIPT                                         -->
+    <!-- Ordre IMPORTANT :                                          -->
+    <!--   1. Utilitaires (storage, formatters, validators, i18n)  -->
+    <!--   2. API client                                           -->
+    <!--   3. Modules fonctionnels (auth, export)                  -->
+    <!--   4. Point d'entrée (app.js)                              -->
+    <!-- ========================================================== -->
+    <script src="js/utils/storage.js"></script>
+    <script src="js/utils/formatters.js"></script>
+    <script src="js/utils/validators.js"></script>
+    <script src="js/utils/i18n.js"></script>
+    <script src="js/api/client.js"></script>
+    <script src="js/modules/auth.js"></script>
+    <script src="js/modules/export.js"></script>
+    <script src="js/app.js"></script>
+    
+    <!-- ========================================================== -->
+    <!-- SCRIPT DE GESTION DU THÈME (localStorage + système)       -->
+    <!-- ========================================================== -->
+    <script>
+        (function() {
+            // Appliquer le thème sauvegardé
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'dark') {
+                document.body.classList.add('dark-mode');
+            } else if (savedTheme === 'light') {
+                document.body.classList.remove('dark-mode');
+            } else if (savedTheme === 'system') {
+                const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                if (isDark) document.body.classList.add('dark-mode');
+                else document.body.classList.remove('dark-mode');
+            }
+            
+            // Écouter les changements de thème
+            window.addEventListener('storage', (e) => {
+                if (e.key === 'theme') {
+                    const newTheme = e.newValue;
+                    if (newTheme === 'dark') {
+                        document.body.classList.add('dark-mode');
+                    } else if (newTheme === 'light') {
+                        document.body.classList.remove('dark-mode');
+                    } else if (newTheme === 'system') {
+                        const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                        if (isDark) document.body.classList.add('dark-mode');
+                        else document.body.classList.remove('dark-mode');
+                    }
+                }
+            });
+            
+            // Écouter les changements système (mode nuit)
+            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+                const current = localStorage.getItem('theme');
+                if (current === 'system') {
+                    const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                    if (isDark) document.body.classList.add('dark-mode');
+                    else document.body.classList.remove('dark-mode');
+                }
+            });
+        })();
+    </script>
+    
+</body>
+</html>

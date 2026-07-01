@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<!--
+    ===================================================================
+    index.html - Tableau de bord principal (Dashboard)
+    AUTEUR : Quick Agur
+    DATE : 2026-05-29
+    VERSION : 7.0 (widget notifications intégré)
+    ===================================================================
+    BUT : Afficher les indicateurs clés, graphiques, objectifs,
+          transactions récentes et NOTIFICATIONS.
+    ===================================================================
+    FONCTIONNALITÉS DANS CETTE PAGE :
+        1. 5 KPI (dépenses, épargne, investissements, objectifs atteints, valeur investissements)
+        2. 2 Graphiques (cashflow en courbe, dépenses par catégorie en camembert)
+        3. Objectifs d'épargne (3 premiers)
+        4. Dernières transactions (5 dernières)
+        5. 🆕 WIDGET NOTIFICATIONS (5 dernières non lues + badge)
+        6. Thème clair/sombre (classe .dark-mode)
+        7. Internationalisation (i18n) : 6 langues ONU
+        8. Support RTL pour l'arabe (classe .rtl)
+    ===================================================================
+    SÉCURITÉ DANS CE FICHIER :
+        1. Token JWT requis (page protégée par auth.js)
+        2. Utilisation de textContent (pas innerHTML) pour les traductions statiques
+        3. Échappement des caractères dans dashboard.js
+        4. Fallback systématique si les API échouent
+    ===================================================================
+    NOTES POUR LE DÉVELOPPEUR (dans 2 ans) :
+        - Les attributs data-i18n traduisent les textes statiques
+        - Chart.js doit être chargé AVANT dashboard.js
+        - Le thème est géré par localStorage + classe .dark-mode
+        - Les graphiques utilisent Chart.js (bibliothèque externe)
+        - Le widget notifications appelle l'API GET /api/notifications
+    ===================================================================
+-->
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title data-i18n="dashboard.title">Finance Flow - Tableau de bord</title>
+    
+    <!-- ========================================================== -->
+    <!-- 1. FONT AWESOME (local) : icônes vectorielles              -->
+    <!--    Préféré au CDN pour l'indépendance réseau              -->
+    <!-- ========================================================== -->
+    <link rel="stylesheet" href="css/all.min.css">
+    
+    <!-- ========================================================== -->
+    <!-- 2. CHART.JS (doit être chargé AVANT dashboard.js)         -->
+    <!--    Bibliothèque pour les graphiques (courbe et camembert)  -->
+    <!--    Vérification de chargement pour éviter les erreurs     -->
+    <!-- ========================================================== -->
+    <script src="js/libs/chart.umd.js"></script>
+    <script>
+        // Vérification que Chart.js est bien chargé
+        if (typeof Chart === 'undefined') {
+            console.error('❌ Chart.js n\'est pas chargé ! Vérifiez le chemin js/libs/chart.umd.min.js');
+            window.Chart = null;
+        } else {
+            console.log('✅ Chart.js chargé avec succès');
+        }
+    </script>
+    
+    <!-- ========================================================== -->
+    <!-- 3. STYLES CSS (thème clair/sombre + RTL arabe)            --
+    --    Les variables CSS permettent le changement dynamique   --
+    -- ========================================================== -->
+    <style>
+        /* ----------------------------------------------------------
+           RESET & VARIABLES (thème CLAIR par défaut)
+        ---------------------------------------------------------- */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        :root {
+            --primary: #00c853;
+            --primary-dark: #009624;
+            --primary-light: #e8f5e9;
+            --text-dark: #1a1a1a;
+            --text-gray: #6c757d;
+            --text-muted: #9ca3af;
+            --border: #e9ecef;
+            --bg-page: #f8f9fa;
+            --card-bg: #ffffff;
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.06);
+            --shadow-lg: 0 8px 24px rgba(0,0,0,0.08);
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --transition: all 0.2s ease;
+            --danger: #ef4444;
+            --danger-dark: #dc2626;
+            --success: #00c853;
+            --info: #3b82f6;
+            --warning: #f59e0b;
+        }
+        
+        /* ----------------------------------------------------------
+           THÈME SOMBRE (activé par la classe .dark-mode sur <body>)
+        ---------------------------------------------------------- */
+        body.dark-mode {
+            --text-dark: #f1f5f9;
+            --text-gray: #94a3b8;
+            --text-muted: #64748b;
+            --border: #334155;
+            --bg-page: #0f172a;
+            --card-bg: #1e293b;
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.4);
+            --shadow-lg: 0 8px 24px rgba(0,0,0,0.5);
+        }
+        
+        /* ----------------------------------------------------------
+           STYLES RTL (pour l'arabe)
+           La classe .rtl est ajoutée automatiquement par i18n.js
+        ---------------------------------------------------------- */
+        body.rtl {
+            direction: rtl;
+            text-align: right;
+        }
+        
+        body.rtl .nav-links {
+            flex-direction: row-reverse;
+        }
+        
+        body.rtl .kpi-header {
+            flex-direction: row-reverse;
+        }
+        
+        body.rtl .chart-title {
+            flex-direction: row-reverse;
+        }
+        
+        body.rtl .section-title {
+            flex-direction: row-reverse;
+        }
+        
+        body.rtl .transaction-item {
+            flex-direction: row-reverse;
+        }
+        
+        body.rtl .goal-header {
+            flex-direction: row-reverse;
+        }
+        
+        body.rtl .goal-footer {
+            flex-direction: row-reverse;
+        }
+        
+        /* ----------------------------------------------------------
+           STYLES GLOBAUX
+        ---------------------------------------------------------- */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-page);
+            color: var(--text-dark);
+            line-height: 1.5;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        
+        .container {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+        
+        /* ----------------------------------------------------------
+           HEADER (barre de navigation) - identique à toutes les pages
+        ---------------------------------------------------------- */
+        .header {
+            background: var(--card-bg);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(8px);
+            transition: background 0.3s ease;
+        }
+        
+        .nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 0;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .logo i {
+            font-size: 28px;
+            color: var(--primary);
+        }
+        
+        .logo span {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--text-dark);
+        }
+        
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+            flex-wrap: wrap;
+        }
+        
+        .nav-links a {
+            text-decoration: none;
+            color: var(--text-gray);
+            font-weight: 500;
+            transition: var(--transition);
+            font-size: 15px;
+        }
+        
+        .nav-links a:hover,
+        .nav-links a.active {
+            color: var(--primary);
+        }
+        
+        .logout-btn {
+            background: none;
+            border: none;
+            color: var(--danger);
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 15px;
+            transition: var(--transition);
+        }
+        
+        .logout-btn:hover {
+            color: var(--danger-dark);
+        }
+        
+        /* ----------------------------------------------------------
+           GRILLE DES KPI (5 cartes)
+        ---------------------------------------------------------- */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 20px;
+            margin: 32px 0;
+        }
+        
+        .kpi-card {
+            background: var(--card-bg);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+            box-shadow: var(--shadow-sm);
+            transition: var(--transition);
+            border: 1px solid var(--border);
+        }
+        
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+        
+        .kpi-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        
+        .kpi-title {
+            font-size: 14px;
+            color: var(--text-gray);
+            font-weight: 500;
+        }
+        
+        .kpi-icon {
+            font-size: 24px;
+        }
+        
+        .kpi-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--text-dark);
+        }
+        
+        .kpi-change {
+            font-size: 12px;
+            margin-top: 8px;
+            color: var(--text-gray);
+        }
+        
+        .kpi-change.positive { color: var(--success); }
+        .kpi-change.negative { color: var(--danger); }
+        
+        /* Couleurs spécifiques pour chaque KPI */
+        .kpi-expense .kpi-icon { color: var(--danger); }
+        .kpi-savings .kpi-icon { color: var(--success); }
+        .kpi-investment .kpi-icon { color: var(--info); }
+        .kpi-goals .kpi-icon { color: var(--warning); }
+        .kpi-portfolio .kpi-icon { color: var(--primary); }
+        
+        /* ----------------------------------------------------------
+           GRILLE DES GRAPHIQUES (2 colonnes)
+        ---------------------------------------------------------- */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            margin-bottom: 32px;
+        }
+        
+        .chart-card {
+            background: var(--card-bg);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border);
+        }
+        
+        .chart-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .chart-title i {
+            color: var(--primary);
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 280px;
+        }
+        
+        canvas {
+            max-height: 280px;
+            width: 100%;
+        }
+        
+        /* ----------------------------------------------------------
+           SECTION OBJECTIFS D'ÉPARGNE
+        ---------------------------------------------------------- */
+        .section-card {
+            background: var(--card-bg);
+            border-radius: var(--radius-lg);
+            padding: 24px;
+            margin-bottom: 32px;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border);
+        }
+        
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .section-title i {
+            color: var(--primary);
+        }
+        
+        /* Carte d'objectif */
+        .goal-item {
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            margin-bottom: 12px;
+            transition: var(--transition);
+            cursor: pointer;
+        }
+        
+        .goal-item:hover {
+            border-color: var(--primary);
+            box-shadow: var(--shadow-sm);
+        }
+        
+        .goal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        
+        .goal-name {
+            font-weight: 600;
+            font-size: 16px;
+        }
+        
+        .goal-type {
+            font-size: 12px;
+            color: var(--text-gray);
+        }
+        
+        .badge {
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        
+        .badge-success {
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+        
+        .badge-info {
+            background: #e3f2fd;
+            color: #1565c0;
+        }
+        
+        body.dark-mode .badge-success {
+            background: #1a3a2a;
+            color: #4caf50;
+        }
+        
+        body.dark-mode .badge-info {
+            background: #1e3a5f;
+            color: #60a5fa;
+        }
+        
+        .progress-bar {
+            background: var(--border);
+            border-radius: 20px;
+            height: 8px;
+            overflow: hidden;
+            margin: 12px 0;
+        }
+        
+        .progress-fill {
+            background: var(--primary);
+            height: 100%;
+            width: 0%;
+            border-radius: 20px;
+            transition: width 0.5s ease;
+        }
+        
+        .goal-stats {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            color: var(--text-gray);
+            margin-top: 8px;
+        }
+        
+        /* ----------------------------------------------------------
+           TRANSACTIONS RÉCENTES
+        ---------------------------------------------------------- */
+        .transaction-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .transaction-item:last-child {
+            border-bottom: none;
+        }
+        
+        .transaction-description {
+            font-weight: 500;
+            font-size: 14px;
+        }
+        
+        .transaction-meta {
+            font-size: 12px;
+            color: var(--text-gray);
+            margin-top: 4px;
+        }
+        
+        .transaction-amount {
+            font-weight: 600;
+            font-size: 15px;
+        }
+        
+        .transaction-amount.income {
+            color: var(--success);
+        }
+        
+        .transaction-amount.expense {
+            color: var(--danger);
+        }
+        
+        /* ----------------------------------------------------------
+           🆕 WIDGET NOTIFICATIONS DASHBOARD
+        ---------------------------------------------------------- */
+        
+        /* Lien "Voir tout" */
+        .widget-link {
+            color: var(--primary);
+            text-decoration: none;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        
+        .widget-link:hover {
+            text-decoration: underline;
+        }
+        
+        /* Conteneur de la liste des notifications */
+        #recentNotificationsList {
+            margin-top: 8px;
+        }
+        
+        /* Chaque élément de notification */
+        .recent-notification-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+            transition: background 0.2s ease;
+        }
+        
+        .recent-notification-item:last-child {
+            border-bottom: none;
+        }
+        
+        .recent-notification-item:hover {
+            background: var(--bg-hover);
+            margin: 0 -12px;
+            padding: 12px;
+            border-radius: var(--radius-sm);
+        }
+        
+        /* Style pour les notifications non lues (fond légèrement coloré) */
+        .recent-notification-item.unread {
+            background: var(--primary-light);
+            margin: 0 -12px;
+            padding: 12px;
+            border-radius: var(--radius-sm);
+        }
+        
+        /* Icône de la notification (32px de large, centrée) */
+        .notification-icon {
+            width: 32px;
+            text-align: center;
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+        
+        /* Détails de la notification (message + temps) */
+        .notification-details {
+            flex: 1;
+            min-width: 0; /* Permet au texte long de se couper proprement */
+        }
+        
+        /* Message de la notification */
+        .notification-message {
+            font-size: 13px;
+            line-height: 1.4;
+            word-break: break-word;
+        }
+        
+        /* Temps écoulé (il y a X minutes) */
+        .notification-time {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+        
+        /* Bouton "Marquer comme lu" (coche verte) */
+        .mark-read-btn {
+            background: none;
+            border: none;
+            color: var(--success);
+            cursor: pointer;
+            padding: 8px;
+            border-radius: var(--radius-sm);
+            transition: background 0.2s ease;
+            flex-shrink: 0;
+        }
+        
+        .mark-read-btn:hover {
+            background: rgba(0, 200, 83, 0.1);
+        }
+        
+        .mark-read-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        /* Toast notification (message temporaire qui apparaît en bas à droite) */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: var(--card-bg);
+            padding: 12px 20px;
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-lg);
+            border-left: 4px solid var(--primary);
+            z-index: 1100;
+            animation: slideIn 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        
+        .toast.success {
+            border-left-color: var(--success);
+        }
+        
+        .toast.error {
+            border-left-color: var(--danger);
+        }
+        
+        .toast.info {
+            border-left-color: var(--info);
+        }
+        
+        /* Animation d'entrée du toast */
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        /* ----------------------------------------------------------
+           ÉTATS VIDES ET CHARGEMENT
+        ---------------------------------------------------------- */
+        .empty-state {
+            text-align: center;
+            padding: 48px 0;
+            color: var(--text-gray);
+        }
+        
+        .loading-text {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-gray);
+        }
+        
+        .fa-spinner {
+            animation: spin 0.8s linear infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* ----------------------------------------------------------
+           CORRECTIONS RTL POUR LE WIDGET NOTIFICATIONS
+        ---------------------------------------------------------- */
+        body.rtl .widget-link i {
+            transform: scaleX(-1);
+        }
+        
+        body.rtl .toast {
+            right: auto;
+            left: 24px;
+            border-left: none;
+            border-right: 4px solid var(--primary);
+        }
+        
+        body.rtl .toast.success {
+            border-right-color: var(--success);
+        }
+        
+        body.rtl .toast.error {
+            border-right-color: var(--danger);
+        }
+        
+        body.rtl .toast.info {
+            border-right-color: var(--info);
+        }
+        
+        body.rtl .notification-icon {
+            order: 3;
+        }
+        
+        body.rtl .mark-read-btn {
+            order: 1;
+        }
+        
+        body.rtl .notification-details {
+            order: 2;
+        }
+        
+        /* ----------------------------------------------------------
+           RESPONSIVE (adaptation aux écrans mobiles)
+        ---------------------------------------------------------- */
+        @media (max-width: 1200px) {
+            .kpi-grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 16px;
+            }
+        }
+        
+        @media (max-width: 1024px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                padding: 0 16px;
+            }
+            
+            .nav {
+                flex-direction: column;
+                gap: 12px;
+            }
+            
+            .nav-links {
+                justify-content: center;
+                gap: 16px;
+            }
+            
+            .kpi-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 12px;
+            }
+            
+            .section-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            
+            .goal-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .kpi-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        /* ----------------------------------------------------------
+           CORRECTIONS RTL POUR LES GRAPHIQUES
+        ---------------------------------------------------------- */
+        body.rtl .chart-container canvas {
+            transform: scaleX(-1);
+        }
+    </style>
+</head>
+<body>
+    
+    <!-- ========================================================== -->
+    <!-- HEADER : BARRE DE NAVIGATION                               -->
+    <!--    Les liens utilisent data-i18n pour la traduction       -->
+    <!--    La classe .active indique la page courante             -->
+    <!-- ========================================================== -->
+    <header class="header">
+        <div class="container">
+            <nav class="nav">
+                <div class="logo">
+                    <i class="fas fa-coins"></i>
+                    <span>Finance Flow</span>
+                </div>
+                <div class="nav-links">
+                    <a href="index.html" class="active" data-i18n="nav.dashboard">Dashboard</a>
+                    <a href="expenses.html" data-i18n="nav.expenses">Dépenses</a>
+                    <a href="income.html" data-i18n="nav.income">Revenus</a>
+                    <a href="savings.html" data-i18n="nav.savings">Épargne</a>
+                    <a href="investments.html" data-i18n="nav.investments">Investissements</a>
+                    <a href="import.html" data-i18n="nav.import">Import</a>
+                    <a href="export.html" data-i18n="nav.export">Export</a>
+                    <a href="notifications.html" data-i18n="nav.notifications">Notifications</a>
+                    <a href="profile.html" data-i18n="nav.profile">Profil</a>
+                    <button id="logoutBtn" class="logout-btn" data-i18n="nav.logout">
+                        <i class="fas fa-sign-out-alt"></i> Déconnexion
+                    </button>
+                </div>
+            </nav>
+        </div>
+    </header>
+    
+    <!-- ========================================================== -->
+    <!-- CONTENU PRINCIPAL                                          --
+    -- ========================================================== -->
+    <main class="container">
+        
+        <!-- ====================================================== -->
+        <!-- SECTION 1 : KPI (5 indicateurs clés)                   -->
+        <!--    Chaque carte affiche une métrique importante        -->
+        <!--    Les valeurs sont mises à jour par dashboard.js      -->
+        <!-- ====================================================== -->
+        <div class="kpi-grid">
+            
+            <!-- Carte 1 : Dépenses du mois (rouge) -->
+            <div class="kpi-card kpi-expense">
+                <div class="kpi-header">
+                    <span class="kpi-title" data-i18n="dashboard.monthly_expenses">Dépenses du mois</span>
+                    <i class="fas fa-arrow-down kpi-icon"></i>
+                </div>
+                <div class="kpi-value" id="totalExpenses">0 €</div>
+            </div>
+            
+            <!-- Carte 2 : Total économies (vert) -->
+            <div class="kpi-card kpi-savings">
+                <div class="kpi-header">
+                    <span class="kpi-title" data-i18n="dashboard.total_savings">Total économies</span>
+                    <i class="fas fa-piggy-bank kpi-icon"></i>
+                </div>
+                <div class="kpi-value" id="totalSavings">0 €</div>
+            </div>
+            
+            <!-- Carte 3 : Investissements (bleu) -->
+            <div class="kpi-card kpi-investment">
+                <div class="kpi-header">
+                    <span class="kpi-title" data-i18n="dashboard.investments">Investissements</span>
+                    <i class="fas fa-chart-line kpi-icon"></i>
+                </div>
+                <div class="kpi-value" id="totalInvested">0 €</div>
+            </div>
+            
+            <!-- Carte 4 : Objectifs atteints (orange) -->
+            <div class="kpi-card kpi-goals">
+                <div class="kpi-header">
+                    <span class="kpi-title" data-i18n="dashboard.goals_achieved">Objectifs atteints</span>
+                    <i class="fas fa-trophy kpi-icon"></i>
+                </div>
+                <div class="kpi-value" id="goalsAchieved">0</div>
+            </div>
+            
+            <!-- Carte 5 : Valeur investissements (vert clair) -->
+            <div class="kpi-card kpi-portfolio">
+                <div class="kpi-header">
+                    <span class="kpi-title" data-i18n="dashboard.investments_value">Valeur investissements</span>
+                    <i class="fas fa-chart-line kpi-icon"></i>
+                </div>
+                <div class="kpi-value" id="investmentsValue">0 €</div>
+                <div class="kpi-change" id="investmentsChange"></div>
+            </div>
+            
+        </div>
+        
+        <!-- ====================================================== -->
+        <!-- SECTION 2 : GRAPHIQUES                                 -->
+        <!--    Graphique en courbe (cashflow) et camembert         -->
+        <!--    (dépenses par catégorie)                           -->
+        <!-- ====================================================== -->
+        <div class="charts-grid">
+            
+            <!-- Graphique 1 : Flux de trésorerie (courbe) -->
+            <div class="chart-card">
+                <div class="chart-title">
+                    <i class="fas fa-chart-line"></i>
+                    <span data-i18n="dashboard.cashflow_title">Flux de trésorerie</span>
+                </div>
+                <div class="chart-container">
+                    <canvas id="cashflowChart"></canvas>
+                </div>
+            </div>
+            
+            <!-- Graphique 2 : Dépenses par catégorie (camembert) -->
+            <div class="chart-card">
+                <div class="chart-title">
+                    <i class="fas fa-chart-pie"></i>
+                    <span data-i18n="dashboard.expenses_by_category">Dépenses par catégorie</span>
+                </div>
+                <div class="chart-container">
+                    <canvas id="expensesChart"></canvas>
+                </div>
+            </div>
+            
+        </div>
+        
+        <!-- ====================================================== -->
+        <!-- 🆕 SECTION 3 : WIDGET NOTIFICATIONS                     -->
+        <!--    Affiche les 5 dernières notifications non lues      -->
+        <!--    + badge du nombre total de non lues                 -->
+        <!--    + lien "Voir tout" vers la page notifications.html  -->
+        <!-- ====================================================== -->
+        <div class="section-card notifications-widget">
+            <div class="section-header">
+                <div class="section-title">
+                    <i class="fas fa-bell"></i>
+                    <span data-i18n="widget.recent_notifications">Notifications récentes</span>
+                    <span id="widgetUnreadBadge" class="badge" style="display: none;">0</span>
+                </div>
+                <a href="notifications.html" class="widget-link" data-i18n="widget.view_all">
+                    Voir tout <i class="fas fa-arrow-right"></i>
+                </a>
+            </div>
+            <div id="recentNotificationsList">
+                <div class="loading-text">
+                    <i class="fas fa-spinner fa-spin"></i>
+                    <span data-i18n="common.loading">Chargement des notifications...</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- ====================================================== -->
+        <!-- SECTION 4 : OBJECTIFS D'ÉPARGNE                       -->
+        <!--    Affiche les 3 premiers objectifs                   -->
+        <!--    Un clic redirige vers la page savings.html         -->
+        <!-- ====================================================== -->
+        <div class="section-card">
+            <div class="section-header">
+                <div class="section-title">
+                    <i class="fas fa-piggy-bank"></i>
+                    <span data-i18n="dashboard.savings_goals">Progression des objectifs</span>
+                </div>
+                <a href="savings.html" style="color: var(--primary); text-decoration: none; font-size: 14px;" data-i18n="dashboard.new_goal">
+                    <i class="fas fa-plus"></i> Nouvel objectif
+                </a>
+            </div>
+            <div id="savingsGoalsList">
+                <div class="loading-text">
+                    <i class="fas fa-spinner fa-spin"></i>
+                    <span data-i18n="common.loading">Chargement des objectifs...</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- ====================================================== -->
+        <!-- SECTION 5 : DERNIÈRES TRANSACTIONS                    -->
+        <!--    Affiche les 5 dernières transactions               -->
+        <!--    (mélange de dépenses et revenus)                   -->
+        <!-- ====================================================== -->
+        <div class="section-card">
+            <div class="section-title" style="margin-bottom: 20px;">
+                <i class="fas fa-history"></i>
+                <span data-i18n="dashboard.recent_transactions">Dernières transactions</span>
+            </div>
+            <div id="recentTransactions">
+                <div class="loading-text">
+                    <i class="fas fa-spinner fa-spin"></i>
+                    <span data-i18n="common.loading">Chargement des transactions...</span>
+                </div>
+            </div>
+        </div>
+        
+    </main>
+    
+    <!-- ========================================================== -->
+    <!-- SCRIPTS JAVASCRIPT                                         -->
+    <!-- Ordre IMPORTANT (NE PAS MODIFIER) :                       -->
+    <!--   1. Utilitaires (storage, formatters, validators, i18n)  -->
+    <!--   2. Chart.js (bibliothèque graphique)                    -->
+    <!--   3. API Client                                           -->
+    <!--   4. Modules fonctionnels (auth, dashboard)               -->
+    <!--   5. Point d'entrée (app.js)                              -->
+    <!-- ========================================================== -->
+    
+    <!-- 1. Utilitaires -->
+    <script src="js/utils/storage.js"></script>
+    <script src="js/utils/formatters.js"></script>
+    <script src="js/utils/validators.js"></script>
+    <script src="js/utils/i18n.js"></script>
+    
+    <!-- 2. Chart.js (doit être AVANT dashboard.js) -->
+    <script src="js/libs/chart.umd.min.js"></script>
+    
+    <!-- 3. API Client -->
+    <script src="js/api/client.js"></script>
+    
+    <!-- 4. Modules fonctionnels -->
+    <script src="js/modules/auth.js"></script>
+    <script src="js/modules/dashboard.js"></script>
+    
+    <!-- 5. Point d'entrée -->
+    <script src="js/app.js"></script>
+    
+    <!-- ========================================================== -->
+    <!-- SCRIPT POUR APPLIQUER LE THÈME (localStorage + système)   -->
+    <!--    ⚠️ Ce script doit être placé APRÈS les autres scripts  -->
+    <!--       pour éviter le FOUC (Flash of Unstyled Content)     -->
+    <!-- ========================================================== -->
+    <script>
+        (function() {
+            // ------------------------------------------------------
+            // 1. APPLIQUER LE THÈME AU CHARGEMENT
+            // ------------------------------------------------------
+            const savedTheme = localStorage.getItem('theme');
+            
+            if (savedTheme === 'dark') {
+                document.body.classList.add('dark-mode');
+            } else if (savedTheme === 'light') {
+                document.body.classList.remove('dark-mode');
+            } else if (savedTheme === 'system') {
+                const isDarkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                if (isDarkMode) {
+                    document.body.classList.add('dark-mode');
+                } else {
+                    document.body.classList.remove('dark-mode');
+                }
+            }
+            
+            // ------------------------------------------------------
+            // 2. ÉCOUTER LES CHANGEMENTS SYSTÈME (mode nuit)
+            //    Si l'utilisateur a choisi "système", on met à jour
+            // ------------------------------------------------------
+            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+                if (localStorage.getItem('theme') === 'system') {
+                    const isDarkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                    if (isDarkMode) {
+                        document.body.classList.add('dark-mode');
+                    } else {
+                        document.body.classList.remove('dark-mode');
+                    }
+                }
+            });
+            
+            // ------------------------------------------------------
+            // 3. ÉCOUTER LES CHANGEMENTS DE THÈME (depuis profile.html)
+            //    L'événement 'storage' est déclenché quand localStorage
+            //    est modifié dans un autre onglet/fenêtre.
+            // ------------------------------------------------------
+            window.addEventListener('storage', (e) => {
+                if (e.key === 'theme') {
+                    const newTheme = e.newValue;
+                    if (newTheme === 'dark') {
+                        document.body.classList.add('dark-mode');
+                    } else if (newTheme === 'light') {
+                        document.body.classList.remove('dark-mode');
+                    } else if (newTheme === 'system') {
+                        const isDarkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                        if (isDarkMode) {
+                            document.body.classList.add('dark-mode');
+                        } else {
+                            document.body.classList.remove('dark-mode');
+                        }
+                    }
+                }
+            });
+        })();
+    </script>
+    
+</body>
+</html>

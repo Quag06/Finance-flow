@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<!--
+    ===================================================================
+    register.html - Page d'inscription
+    AUTEUR : Quick Agur
+    DATE : 2026-05-23
+    VERSION : 3.0 (i18n complet + sécurité)
+    ===================================================================
+    BUT : Permettre à un nouvel utilisateur de créer un compte.
+          Après inscription réussie, redirection vers index.html (dashboard).
+    ===================================================================
+    DIFFÉRENCES AVEC LES PAGES PROTÉGÉES :
+        1. Page PUBLIQUE (pas besoin de token JWT)
+        2. Pas de vérification d'authentification
+        3. La langue est chargée depuis localStorage ou par défaut (fr)
+    ===================================================================
+    SÉCURITÉ DANS CE FICHIER :
+        1. Validation des champs avant envoi (email, pseudo, mot de passe)
+        2. Désactivation du bouton pendant l'envoi (anti-double soumission)
+        3. Affichage des erreurs sans injection XSS (textContent)
+        4. Token JWT stocké dans localStorage après inscription
+    ===================================================================
+    NOTES POUR LE DÉVELOPPEUR (dans 2 ans) :
+        - Les attributs data-i18n traduisent les textes statiques
+        - Les messages d'erreur sont traduits dynamiquement par la fonction t()
+        - La langue est lue depuis localStorage (préférence sauvegardée)
+        - i18n.js est chargé pour la traduction, mais pas app.js
+    ===================================================================
+-->
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title data-i18n="register.title">Finance Flow - Inscription</title>
+    
+    <!-- ========================================================== -->
+    <!-- 1. FONT AWESOME (local) : icônes vectorielles              -->
+    <!-- ========================================================== -->
+    <link rel="stylesheet" href="css/all.min.css">
+    
+    <!-- ========================================================== -->
+    <!-- 2. STYLES CSS (intégrés pour une seule page cohérente)     -->
+    <!-- ========================================================== -->
+    <style>
+        /* ----------------------------------------------------------
+           RESET & VARIABLES (thème CLAIR par défaut)
+        ---------------------------------------------------------- */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        :root {
+            --primary: #00c853;
+            --primary-dark: #009624;
+            --primary-light: #e8f5e9;
+            --text-dark: #1a1a1a;
+            --text-gray: #6c757d;
+            --border: #e9ecef;
+            --bg-page: #f8f9fa;
+            --card-bg: #ffffff;
+            --shadow-sm: 0 2px 8px rgba(0,0,0,0.04);
+            --shadow-md: 0 4px 16px rgba(0,0,0,0.06);
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --transition: all 0.2s ease;
+            --danger: #ef4444;
+            --danger-dark: #dc2626;
+        }
+        
+        /* ----------------------------------------------------------
+           STYLES RTL (pour l'arabe)
+        ---------------------------------------------------------- */
+        body.rtl {
+            direction: rtl;
+            text-align: right;
+        }
+        
+        body.rtl .form-group i {
+            margin-left: 6px;
+            margin-right: 0;
+        }
+        
+        body.rtl .form-row {
+            flex-direction: row-reverse;
+        }
+        
+        @media (max-width: 560px) {
+            body.rtl .form-row {
+                flex-direction: column-reverse;
+            }
+        }
+        
+        /* ----------------------------------------------------------
+           STYLES GLOBAUX
+        ---------------------------------------------------------- */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-page);
+            color: var(--text-dark);
+            line-height: 1.5;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        /* Carte d'inscription (plus large que login) */
+        .register-card {
+            background: var(--card-bg);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-md);
+            width: 100%;
+            max-width: 560px;
+            padding: 40px 32px;
+            transition: var(--transition);
+        }
+        
+        .register-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+        }
+        
+        /* Logo et titre */
+        .logo-wrapper {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+        
+        .logo-icon {
+            font-size: 48px;
+            color: var(--primary);
+            margin-bottom: 12px;
+        }
+        
+        h1 {
+            font-size: 28px;
+            font-weight: 600;
+            color: var(--text-dark);
+            margin-bottom: 8px;
+        }
+        
+        .subtitle {
+            color: var(--text-gray);
+            font-size: 14px;
+        }
+        
+        /* Formulaires */
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-row {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        
+        .form-row .form-group {
+            flex: 1;
+            margin-bottom: 0;
+        }
+        
+        label {
+            display: block;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-dark);
+            margin-bottom: 8px;
+        }
+        
+        .label-hint {
+            font-size: 12px;
+            font-weight: normal;
+            color: var(--text-gray);
+            margin-left: 6px;
+        }
+        
+        input {
+            width: 100%;
+            padding: 12px 16px;
+            font-size: 15px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            background: var(--card-bg);
+            transition: var(--transition);
+            outline: none;
+        }
+        
+        input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(0, 200, 83, 0.1);
+        }
+        
+        .help-text {
+            font-size: 12px;
+            color: var(--text-gray);
+            margin-top: 6px;
+        }
+        
+        /* Bouton principal */
+        .btn-primary {
+            width: 100%;
+            padding: 14px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: var(--radius-md);
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        
+        .btn-primary:hover {
+            background: var(--primary-dark);
+            transform: translateY(-1px);
+        }
+        
+        .btn-primary:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        /* Lien vers la connexion */
+        .login-link {
+            text-align: center;
+            margin-top: 28px;
+            font-size: 14px;
+            color: var(--text-gray);
+        }
+        
+        .login-link a {
+            color: var(--primary);
+            text-decoration: none;
+            font-weight: 500;
+            transition: var(--transition);
+        }
+        
+        .login-link a:hover {
+            text-decoration: underline;
+        }
+        
+        /* Message d'erreur */
+        .error-message {
+            background-color: #fef2f2;
+            border-left: 4px solid var(--danger);
+            padding: 12px 16px;
+            border-radius: var(--radius-md);
+            margin-top: 20px;
+            font-size: 14px;
+            color: #b91c1c;
+            display: none;
+        }
+        
+        .error-message.show {
+            display: block;
+        }
+        
+        /* Responsive */
+        @media (max-width: 560px) {
+            .register-card {
+                padding: 32px 24px;
+            }
+            h1 {
+                font-size: 24px;
+            }
+            .logo-icon {
+                font-size: 40px;
+            }
+            .form-row {
+                flex-direction: column;
+                gap: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    
+    <!-- ========================================================== -->
+    <!-- CARTE D'INSCRIPTION                                        -->
+    <!--  CARTE D'INSCRIPTION                                        -->
+    <!--  Les attributs data-i18n traduisent les textes statiques   -->
+    <!-- ========================================================== -->
+    <div class="register-card">
+        
+        <!-- Logo et titre -->
+        <div class="logo-wrapper">
+            <i class="fas fa-user-plus logo-icon"></i>
+            <h1 data-i18n="register.title">Créer un compte</h1>
+            <p class="subtitle" data-i18n="register.subtitle">Rejoignez Finance App</p>
+        </div>
+        
+        <!-- ====================================================== -->
+        <!-- FORMULAIRE D'INSCRIPTION                               -->
+        <!--  FORMULAIRE D'INSCRIPTION                               -->
+        <!--  id="registerForm" : utilisé par auth.js               -->
+        <!-- ========================================================== -->
+        <form id="registerForm">
+            
+            <!-- Ligne : Nom et Prénom (2 colonnes) -->
+            <div class="form-row">
+                <!-- Champ : Nom -->
+                <div class="form-group">
+                    <label for="last_name">
+                        <i class="fas fa-user" style="margin-right: 6px; font-size: 12px;"></i>
+                        <span data-i18n="register.last_name">Nom</span>
+                    </label>
+                    <input type="text" 
+                           id="last_name" 
+                           name="last_name"
+                           data-i18n-placeholder="register.last_name_placeholder"
+                           placeholder="Dupont"
+                           autocomplete="family-name"
+                           required>
+                </div>
+                
+                <!-- Champ : Prénom -->
+                <div class="form-group">
+                    <label for="first_name">
+                        <i class="fas fa-user" style="margin-right: 6px; font-size: 12px;"></i>
+                        <span data-i18n="register.first_name">Prénom</span>
+                    </label>
+                    <input type="text" 
+                           id="first_name" 
+                           name="first_name"
+                           data-i18n-placeholder="register.first_name_placeholder"
+                           placeholder="Jean"
+                           autocomplete="given-name"
+                           required>
+                </div>
+            </div>
+            
+            <!-- Champ : Pseudo -->
+            <div class="form-group">
+                <label for="pseudo">
+                    <i class="fas fa-at" style="margin-right: 6px; font-size: 12px;"></i>
+                    <span data-i18n="register.pseudo">Pseudo</span>
+                    <span class="label-hint" data-i18n="register.pseudo_hint">(affiché dans l'application)</span>
+                </label>
+                <input type="text" 
+                       id="pseudo" 
+                       name="pseudo"
+                       data-i18n-placeholder="register.pseudo_placeholder"
+                       placeholder="jean_dupont"
+                       autocomplete="username"
+                       required>
+                <div class="help-text" data-i18n="register.pseudo_help">3 à 50 caractères (lettres, chiffres, _, -)</div>
+            </div>
+            
+            <!-- Champ : Email -->
+            <div class="form-group">
+                <label for="email">
+                    <i class="fas fa-envelope" style="margin-right: 6px; font-size: 12px;"></i>
+                    <span data-i18n="register.email">Email</span>
+                </label>
+                <input type="email" 
+                       id="email" 
+                       name="email"
+                       data-i18n-placeholder="register.email_placeholder"
+                       placeholder="jean@email.com"
+                       autocomplete="email"
+                       required>
+            </div>
+            
+            <!-- Champ : Mot de passe -->
+            <div class="form-group">
+                <label for="password">
+                    <i class="fas fa-lock" style="margin-right: 6px; font-size: 12px;"></i>
+                    <span data-i18n="register.password">Mot de passe</span>
+                </label>
+                <input type="password" 
+                       id="password" 
+                       name="password"
+                       data-i18n-placeholder="register.password_placeholder"
+                       placeholder="••••••••"
+                       autocomplete="new-password"
+                       required>
+                <div class="help-text" data-i18n="register.password_help">
+                    <i class="fas fa-shield-alt" style="margin-right: 4px;"></i>
+                    Minimum 8 caractères, une majuscule, une minuscule, un chiffre, un caractère spécial
+                </div>
+            </div>
+            
+            <!-- Bouton d'inscription -->
+            <button type="submit" class="btn-primary" id="registerBtn" data-i18n="register.register_button">
+                <i class="fas fa-user-plus"></i>
+                S'inscrire
+            </button>
+            
+        </form>
+        
+        <!-- Lien vers la connexion -->
+        <div class="login-link">
+            <span data-i18n="register.have_account">Déjà un compte ?</span>
+            <a href="login.html" data-i18n="register.login_link">Se connecter</a>
+        </div>
+        
+        <!-- Zone d'affichage des erreurs -->
+        <div id="errorMessage" class="error-message"></div>
+        
+    </div>
+    
+    <!-- ========================================================== -->
+    <!-- SCRIPTS JAVASCRIPT                                         -->
+    <!--  SCRIPTS JAVASCRIPT                                         -->
+    <!--  Ordre IMPORTANT :                                          -->
+    <!--    1. Utilitaires (storage, formatters, validators, i18n)  -->
+    <!--    2. API client                                           -->
+    <!--    3. Module d'authentification (contient la fonction register)-->
+    <!--    ⚠️ PAS de app.js sur register.html (évite boucle)       -->
+    <!-- ========================================================== -->
+    <script src="js/utils/storage.js"></script>
+    <script src="js/utils/formatters.js"></script>
+    <script src="js/utils/validators.js"></script>
+    <script src="js/utils/i18n.js"></script>
+    <script src="js/api/client.js"></script>
+    <script src="js/modules/auth.js"></script>
+    
+    <!-- ========================================================== -->
+    <!-- SCRIPT D'INITIALISATION DE LA LANGUE (PAGE PUBLIQUE)      -->
+    <!--  SCRIPT D'INITIALISATION DE LA LANGUE (PAGE PUBLIQUE)      -->
+    <!--  Pas d'appel API, on lit juste localStorage               -->
+    <!-- ========================================================== -->
+    <script>
+        (function() {
+            // Initialiser la langue pour les pages publiques
+            async function initPublicLanguage() {
+                // Lire la langue depuis localStorage
+                let langToLoad = localStorage.getItem('language');
+                
+                // Vérifier que la langue est autorisée
+                const allowed = ['fr', 'en', 'es', 'ar', 'zh', 'ru'];
+                if (!langToLoad || !allowed.includes(langToLoad)) {
+                    langToLoad = 'fr';
+                }
+                
+                // Charger la langue
+                if (typeof loadLanguage === 'function') {
+                    await loadLanguage(langToLoad);
+                }
+            }
+            
+            // Démarrer l'initialisation
+            initPublicLanguage();
+        })();
+    </script>
+    
+</body>
+</html>

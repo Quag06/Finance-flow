@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<!--
+    ===================================================================
+    notifications.html - Page des notifications
+    AUTEUR : Quick Agur
+    DATE : 2026-05-29
+    VERSION : 1.0
+    ===================================================================
+    BUT : Afficher toutes les notifications/alertes de l'utilisateur
+          avec possibilité de les marquer comme lues ou de les supprimer.
+    ===================================================================
+    FONCTIONNALITÉS :
+        - Liste paginée des notifications
+        - Badge avec le nombre de non lues
+        - Marquer une notification comme lue
+        - Marquer toutes les notifications comme lues
+        - Supprimer une notification
+        - Supprimer toutes les notifications lues
+        - Affichage de l'âge de la notification (il y a X minutes)
+        - Thème clair/sombre
+        - Internationalisation (i18n)
+        - Support RTL pour l'arabe
+    ===================================================================
+    SÉCURITÉ DANS CE FICHIER :
+        1. Utilisation de data-i18n pour toutes les traductions
+        2. Désactivation des boutons pendant les actions
+        3. Confirmation avant suppression
+        4. Gestion des erreurs avec notifications
+        5. Protection XSS via escapeHtml()
+    ===================================================================
+-->
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title data-i18n="notifications.title">Finance Flow - Notifications</title>
+    
+    <link rel="stylesheet" href="css/all.min.css">
+    
+    <style>
+        /* ----------------------------------------------------------
+           RESET & VARIABLES (thème CLAIR par défaut)
+        ---------------------------------------------------------- */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        :root {
+            --primary: #00c853;
+            --primary-dark: #009624;
+            --primary-light: #e8f5e9;
+            --text-dark: #1a1a1a;
+            --text-gray: #6c757d;
+            --text-muted: #9ca3af;
+            --border: #e9ecef;
+            --border-light: #f1f3f5;
+            --bg-page: #f8f9fa;
+            --card-bg: #ffffff;
+            --bg-sidebar: #ffffff;
+            --bg-hover: #f1f3f5;
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.06);
+            --shadow-lg: 0 8px 24px rgba(0,0,0,0.08);
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --transition: all 0.2s ease;
+            --danger: #ef4444;
+            --danger-dark: #dc2626;
+            --success: #00c853;
+            --info: #3b82f6;
+            --warning: #f59e0b;
+        }
+        
+        body.dark-mode {
+            --text-dark: #f1f5f9;
+            --text-gray: #94a3b8;
+            --text-muted: #64748b;
+            --border: #334155;
+            --border-light: #334155;
+            --bg-page: #0f172a;
+            --card-bg: #1e293b;
+            --bg-sidebar: #1e293b;
+            --bg-hover: #334155;
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.4);
+            --shadow-lg: 0 8px 24px rgba(0,0,0,0.5);
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-page);
+            color: var(--text-dark);
+            line-height: 1.5;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        
+        /* Layout avec sidebar */
+        .app-container {
+            display: flex;
+            min-height: 100vh;
+        }
+        
+        .sidebar {
+            width: 280px;
+            background: var(--bg-sidebar);
+            border-right: 1px solid var(--border);
+            padding: 24px 0;
+            position: fixed;
+            height: 100vh;
+            overflow-y: auto;
+            transition: var(--transition);
+        }
+        
+        .logo {
+            padding: 0 20px 24px 20px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .logo i { font-size: 28px; color: var(--primary); }
+        .logo span { font-size: 20px; font-weight: 700; }
+        
+        .nav-menu {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding: 0 16px;
+        }
+        
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            border-radius: var(--radius-md);
+            color: var(--text-gray);
+            text-decoration: none;
+            transition: var(--transition);
+        }
+        
+        .nav-item:hover {
+            background: var(--bg-hover);
+            color: var(--primary);
+        }
+        
+        .nav-item.active {
+            background: var(--primary-light);
+            color: var(--primary);
+        }
+        
+        .nav-item i { width: 20px; font-size: 18px; }
+        
+        .logout-item {
+            margin-top: 24px;
+            border-top: 1px solid var(--border);
+            padding-top: 16px;
+            cursor: pointer;
+            color: var(--danger);
+        }
+        
+        .logout-item:hover {
+            background: rgba(239, 68, 68, 0.1);
+            color: var(--danger-dark);
+        }
+        
+        .main-content {
+            flex: 1;
+            margin-left: 280px;
+            padding: 32px;
+        }
+        
+        /* En-tête de page */
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 32px;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+        
+        .page-title {
+            font-size: 28px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .page-title i { color: var(--primary); font-size: 32px; }
+        
+        .badge {
+            background: var(--primary);
+            color: white;
+            border-radius: 20px;
+            padding: 2px 10px;
+            font-size: 14px;
+            font-weight: 600;
+            margin-left: 12px;
+        }
+        
+        /* Actions bar */
+        .actions-bar {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+        
+        /* Liste des notifications */
+        .notifications-list {
+            background: var(--card-bg);
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border);
+            overflow: hidden;
+        }
+        
+        .notification-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-light);
+            transition: var(--transition);
+        }
+        
+        .notification-item:last-child {
+            border-bottom: none;
+        }
+        
+        .notification-item:hover {
+            background: var(--bg-hover);
+        }
+        
+        .notification-item.unread {
+            background: var(--primary-light);
+            border-left: 3px solid var(--primary);
+        }
+        
+        .notification-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        
+        .notification-message {
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        
+        .notification-meta {
+            display: flex;
+            gap: 16px;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+        
+        .notification-actions {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .icon-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            padding: 8px;
+            border-radius: var(--radius-sm);
+            transition: var(--transition);
+        }
+        
+        .icon-btn.read { color: var(--success); }
+        .icon-btn.read:hover { background: rgba(0, 200, 83, 0.1); }
+        .icon-btn.delete { color: var(--danger); }
+        .icon-btn.delete:hover { background: rgba(239, 68, 68, 0.1); }
+        
+        /* Pagination */
+        .pagination {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            padding: 20px;
+            border-top: 1px solid var(--border);
+        }
+        
+        .page-btn {
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            background: var(--card-bg);
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        
+        .page-btn:hover {
+            background: var(--bg-hover);
+        }
+        
+        .page-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+        
+        .page-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        /* Boutons */
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: var(--radius-md);
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: var(--transition);
+        }
+        
+        .btn-primary:hover {
+            background: var(--primary-dark);
+            transform: translateY(-1px);
+        }
+        
+        .btn-primary:disabled {
+            background: var(--text-muted);
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .btn-secondary {
+            background: var(--bg-page);
+            border: 1px solid var(--border);
+            padding: 10px 20px;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            transition: var(--transition);
+            color: var(--text-dark);
+        }
+        
+        .btn-secondary:hover {
+            background: var(--border-light);
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 60px;
+            color: var(--text-gray);
+        }
+        
+        .empty-state i {
+            font-size: 56px;
+            margin-bottom: 16px;
+            opacity: 0.4;
+        }
+        
+        /* Toast notification */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: var(--card-bg);
+            padding: 12px 20px;
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-lg);
+            border-left: 4px solid var(--primary);
+            z-index: 1100;
+            animation: slideIn 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .toast.success { border-left-color: var(--success); }
+        .toast.error { border-left-color: var(--danger); }
+        .toast.info { border-left-color: var(--info); }
+        
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        /* RTL Support */
+        body.rtl {
+            direction: rtl;
+            text-align: right;
+        }
+        
+        body.rtl .main-content {
+            margin-left: 0;
+            margin-right: 280px;
+        }
+        
+        body.rtl .sidebar {
+            border-right: none;
+            border-left: 1px solid var(--border);
+        }
+        
+        body.rtl .badge {
+            margin-left: 0;
+            margin-right: 12px;
+        }
+        
+        body.rtl .toast {
+            right: auto;
+            left: 24px;
+            border-left: none;
+            border-right: 4px solid var(--primary);
+        }
+        
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 80px;
+            }
+            .sidebar .logo span,
+            .sidebar .nav-item span {
+                display: none;
+            }
+            .sidebar .logo {
+                justify-content: center;
+                padding: 0 0 24px 0;
+            }
+            .sidebar .nav-item {
+                justify-content: center;
+                padding: 12px;
+            }
+            .main-content {
+                margin-left: 80px;
+                padding: 16px;
+            }
+            body.rtl .main-content {
+                margin-right: 80px;
+                margin-left: 0;
+            }
+            .notification-item {
+                flex-direction: column;
+                gap: 12px;
+                align-items: flex-start;
+            }
+            .notification-actions {
+                align-self: flex-end;
+            }
+        }
+    </style>
+</head>
+<body>
+    
+    <div class="app-container">
+        
+        <!-- ========================================================== -->
+        <!-- SIDEBAR (navigation principale)                           -->
+        <!-- ========================================================== -->
+        <aside class="sidebar">
+            <div class="logo">
+                <i class="fas fa-coins"></i>
+                <span>Finance Flow</span>
+            </div>
+            <nav class="nav-menu">
+                <a href="index.html" class="nav-item" data-i18n="nav.dashboard">
+                    <i class="fas fa-chart-line"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="expenses.html" class="nav-item" data-i18n="nav.expenses">
+                    <i class="fas fa-shopping-cart"></i>
+                    <span>Dépenses</span>
+                </a>
+                <a href="income.html" class="nav-item" data-i18n="nav.income">
+                    <i class="fas fa-euro-sign"></i>
+                    <span>Revenus</span>
+                </a>
+                <a href="savings.html" class="nav-item" data-i18n="nav.savings">
+                    <i class="fas fa-piggy-bank"></i>
+                    <span>Épargne</span>
+                </a>
+                <a href="investments.html" class="nav-item" data-i18n="nav.investments">
+                    <i class="fas fa-chart-line"></i>
+                    <span>Investissements</span>
+                </a>
+                
+                <a href="import.html" class="nav-item" data-i18n="nav.import">
+                    <i class="fas fa-upload"></i>
+                    <span>Import CSV</span>
+                </a>
+                <a href="export.html" class="nav-item" data-i18n="nav.export">
+                    <i class="fas fa-download"></i>
+                    <span>Export</span>
+                </a>
+                <a href="notifications.html" class="nav-item active" data-i18n="nav.notifications">
+                    <i class="fas fa-bell"></i>
+                    <span>Notifications</span>
+                </a>
+                <a href="profile.html" class="nav-item" data-i18n="nav.profile">
+                    <i class="fas fa-user-circle"></i>
+                    <span>Profil</span>
+                </a>
+                <div id="logoutBtn" class="nav-item logout-item" data-i18n="nav.logout">
+                    <i class="fas fa-sign-out-alt"></i>
+                    <span>Déconnexion</span>
+                </div>
+            </nav>
+        </aside>
+        
+        <!-- ========================================================== -->
+        <!-- CONTENU PRINCIPAL                                          -->
+        <!-- ========================================================== -->
+        <main class="main-content">
+            
+            <!-- En-tête -->
+            <div class="page-header">
+                <div class="page-title">
+                    <i class="fas fa-bell"></i>
+                    <span data-i18n="notifications.title">Notifications</span>
+                    <span id="unreadBadge" class="badge">0</span>
+                </div>
+            </div>
+            
+            <!-- Barre d'actions -->
+            <div class="actions-bar">
+                <button id="markAllReadBtn" class="btn-secondary">
+                    <i class="fas fa-check-double"></i>
+                    <span data-i18n="notifications.mark_all_read">Tout marquer comme lu</span>
+                </button>
+                <button id="deleteAllReadBtn" class="btn-secondary">
+                    <i class="fas fa-trash-alt"></i>
+                    <span data-i18n="notifications.delete_all_read">Supprimer les lues</span>
+                </button>
+            </div>
+            
+            <!-- Liste des notifications -->
+            <div class="notifications-list" id="notificationsList">
+                <div class="empty-state">
+                    <i class="fas fa-spinner fa-spin"></i>
+                    <span data-i18n="common.loading">Chargement...</span>
+                </div>
+            </div>
+            
+            <!-- Pagination -->
+            <div class="pagination" id="pagination"></div>
+            
+        </main>
+        
+    </div>
+    
+    <!-- ========================================================== -->
+    <!-- SCRIPTS JAVASCRIPT                                         -->
+    <!-- ========================================================== -->
+    <script src="js/utils/storage.js"></script>
+    <script src="js/utils/formatters.js"></script>
+    <script src="js/utils/validators.js"></script>
+    <script src="js/utils/i18n.js"></script>
+    <script src="js/api/client.js"></script>
+    <script src="js/modules/auth.js"></script>
+    <script src="js/modules/notifications.js"></script>
+    <script src="js/app.js"></script>
+    
+    <!-- ========================================================== -->
+    <!-- SCRIPT DE GESTION DU THÈME                                 -->
+    <!-- ========================================================== -->
+    <script>
+        (function() {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'dark') {
+                document.body.classList.add('dark-mode');
+            } else if (savedTheme === 'light') {
+                document.body.classList.remove('dark-mode');
+            } else if (savedTheme === 'system') {
+                const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                if (isDark) document.body.classList.add('dark-mode');
+                else document.body.classList.remove('dark-mode');
+            }
+            
+            window.addEventListener('storage', (e) => {
+                if (e.key === 'theme') {
+                    const newTheme = e.newValue;
+                    if (newTheme === 'dark') {
+                        document.body.classList.add('dark-mode');
+                    } else if (newTheme === 'light') {
+                        document.body.classList.remove('dark-mode');
+                    } else if (newTheme === 'system') {
+                        const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                        if (isDark) document.body.classList.add('dark-mode');
+                        else document.body.classList.remove('dark-mode');
+                    }
+                }
+            });
+            
+            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+                const current = localStorage.getItem('theme');
+                if (current === 'system') {
+                    const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                    if (isDark) document.body.classList.add('dark-mode');
+                    else document.body.classList.remove('dark-mode');
+                }
+            });
+        })();
+    </script>
+    
+</body>
+</html>

@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<!--
+    ===================================================================
+    savings.html - Gestion de l'épargne (objectifs + versements)
+    AUTEUR : Quick Agur
+    DATE : 2026-05-22
+    VERSION : 5.0 (correction i18n + modal suppression personnalisé)
+    ===================================================================
+    BUT : Permettre à l'utilisateur de gérer ses objectifs d'épargne.
+    ===================================================================
+    CORRECTIONS DANS CETTE VERSION :
+        1. Ajout des attributs data-i18n sur toutes les options des listes déroulantes
+        2. Suppression de confirm() natif → remplacé par modal personnalisé
+        3. Traduction complète des messages de confirmation
+    ===================================================================
+-->
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title data-i18n="savings.title">Finance Flow - Épargne</title>
+    
+    <link rel="stylesheet" href="css/all.min.css">
+    
+    <style>
+        /* ----------------------------------------------------------
+           RESET & VARIABLES (thème CLAIR par défaut)
+        ---------------------------------------------------------- */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        :root {
+            --primary: #00c853;
+            --primary-dark: #009624;
+            --primary-light: #e8f5e9;
+            --text-dark: #1a1a1a;
+            --text-gray: #6c757d;
+            --text-muted: #9ca3af;
+            --border: #e9ecef;
+            --border-light: #f1f3f5;
+            --bg-page: #f8f9fa;
+            --card-bg: #ffffff;
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.06);
+            --shadow-lg: 0 8px 24px rgba(0,0,0,0.08);
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --danger: #ef4444;
+            --danger-dark: #dc2626;
+            --info: #3b82f6;
+            --warning: #f59e0b;
+            --success: #00c853;
+        }
+        
+        body.dark-mode {
+            --text-dark: #f1f5f9;
+            --text-gray: #94a3b8;
+            --text-muted: #64748b;
+            --border: #334155;
+            --border-light: #334155;
+            --bg-page: #0f172a;
+            --card-bg: #1e293b;
+            --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.4);
+            --shadow-lg: 0 8px 24px rgba(0,0,0,0.5);
+        }
+        
+        body {
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-page);
+            color: var(--text-dark);
+            transition: background 0.2s, color 0.2s;
+        }
+        
+        .container { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+        
+        .header {
+            background: var(--card-bg);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(8px);
+        }
+        
+        .nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 0;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        
+        .logo { display: flex; align-items: center; gap: 10px; }
+        .logo i { font-size: 28px; color: var(--primary); }
+        .logo span { font-size: 20px; font-weight: 700; }
+        
+        .nav-links { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+        .nav-links a {
+            text-decoration: none;
+            color: var(--text-gray);
+            font-weight: 500;
+            transition: 0.2s;
+        }
+        .nav-links a:hover, .nav-links a.active { color: var(--primary); }
+        
+        .logout-btn {
+            background: none;
+            border: none;
+            color: var(--danger);
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .logout-btn:hover { color: var(--danger-dark); }
+        
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 32px 0 24px;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+        
+        .page-title {
+            font-size: 24px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .page-title i { color: var(--primary); font-size: 28px; }
+        
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: var(--radius-md);
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: 0.2s;
+        }
+        .btn-primary:hover { background: var(--primary-dark); transform: translateY(-1px); }
+        
+        .btn-secondary {
+            background: var(--bg-page);
+            border: 1px solid var(--border);
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        .btn-danger:hover { background: var(--danger-dark); }
+        
+        .goals-section {
+            background: var(--card-bg);
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border);
+            margin-bottom: 32px;
+            overflow: hidden;
+        }
+        
+        .section-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .section-title i { color: var(--primary); }
+        
+        .goal-card {
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border-light);
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .goal-card:last-child { border-bottom: none; }
+        .goal-card:hover { background: var(--bg-page); }
+        .goal-card.selected {
+            background: var(--primary-light);
+            border-left: 4px solid var(--primary);
+        }
+        
+        .goal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        
+        .goal-info { flex: 1; }
+        .goal-name { font-weight: 600; font-size: 16px; margin-bottom: 4px; }
+        .goal-type { font-size: 13px; color: var(--text-gray); }
+        
+        .badge {
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .badge-success { background: #e8f5e9; color: #2e7d32; }
+        .badge-warning { background: #fff3e0; color: #e65100; }
+        .badge-danger { background: #fef2f2; color: #c62828; }
+        .badge-info { background: #e3f2fd; color: #1565c0; }
+        
+        body.dark-mode .badge-success { background: #1a3a2a; color: #4caf50; }
+        body.dark-mode .badge-warning { background: #332211; color: #f59e0b; }
+        body.dark-mode .badge-danger { background: #331111; color: #ef4444; }
+        body.dark-mode .badge-info { background: #1e3a5f; color: #60a5fa; }
+        
+        .progress-container { margin: 12px 0; }
+        .progress-stats {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            margin-bottom: 6px;
+        }
+        .progress-bar {
+            background: var(--border);
+            border-radius: 20px;
+            height: 8px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            background: var(--primary);
+            height: 100%;
+            width: 0%;
+            border-radius: 20px;
+            transition: width 0.5s ease;
+        }
+        
+        .goal-footer {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: var(--text-gray);
+            margin-top: 10px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        
+        .goal-notes {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px solid var(--border-light);
+        }
+        
+        .goal-actions {
+            display: flex;
+            gap: 12px;
+        }
+        .icon-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            padding: 6px;
+            border-radius: var(--radius-sm);
+            transition: 0.2s;
+        }
+        .icon-btn.edit { color: var(--info); }
+        .icon-btn.edit:hover { background: rgba(59,130,246,0.1); }
+        .icon-btn.delete { color: var(--danger); }
+        .icon-btn.delete:hover { background: rgba(239,68,68,0.1); }
+        
+        .transactions-section {
+            background: var(--card-bg);
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border);
+            margin-bottom: 32px;
+            overflow: hidden;
+            display: none;
+        }
+        .transactions-section.visible { display: block; }
+        
+        .transactions-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        
+        .selected-goal-info { display: flex; flex-direction: column; gap: 4px; }
+        .selected-goal-name { font-weight: 600; font-size: 16px; }
+        .selected-goal-target { font-size: 13px; color: var(--text-gray); }
+        
+        .transactions-list { padding: 0 24px; }
+        .transaction-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 0;
+            border-bottom: 1px solid var(--border-light);
+        }
+        .transaction-item:last-child { border-bottom: none; }
+        
+        .transaction-info { flex: 1; }
+        .transaction-amount { font-weight: 600; color: var(--primary); }
+        .transaction-date { font-size: 13px; color: var(--text-gray); margin-top: 4px; }
+        .transaction-notes { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+        
+        .add-transaction-footer { padding: 16px 24px 24px 24px; }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal.show { display: flex; }
+        
+        .modal-content {
+            background: var(--card-bg);
+            border-radius: var(--radius-lg);
+            width: 100%;
+            max-width: 520px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        
+        .modal-header, .modal-footer {
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .modal-footer {
+            border-top: 1px solid var(--border);
+            justify-content: flex-end;
+            gap: 12px;
+        }
+        
+        .form-group { margin-bottom: 20px; }
+        label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 8px; }
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--card-bg);
+            color: var(--text-dark);
+        }
+        textarea { resize: vertical; min-height: 80px; }
+        small { display: block; margin-top: 4px; color: var(--text-muted); font-size: 12px; }
+        
+        .empty-state {
+            text-align: center;
+            padding: 48px;
+            color: var(--text-gray);
+        }
+        
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: var(--card-bg);
+            padding: 12px 20px;
+            border-radius: 12px;
+            box-shadow: var(--shadow-md);
+            border-left: 4px solid var(--primary);
+            z-index: 1100;
+            animation: slideIn 0.3s ease;
+        }
+        .toast.success { border-left-color: var(--success); }
+        .toast.error { border-left-color: var(--danger); }
+        .toast.info { border-left-color: var(--info); }
+        
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        @media (max-width: 768px) {
+            .container { padding: 0 16px; }
+            .nav { flex-direction: column; }
+            .goal-header { flex-direction: column; }
+            .goal-footer { flex-direction: column; align-items: flex-start; }
+            .transactions-header { flex-direction: column; align-items: flex-start; }
+            .modal-content { margin: 16px; max-width: calc(100% - 32px); }
+        }
+    </style>
+</head>
+<body>
+    
+    <header class="header">
+        <div class="container">
+            <nav class="nav">
+                <div class="logo">
+                    <i class="fas fa-coins"></i>
+                    <span>Finance Flow</span>
+                </div>
+                <div class="nav-links">
+                    <a href="index.html" data-i18n="nav.dashboard">Dashboard</a>
+                    <a href="expenses.html" data-i18n="nav.expenses">Dépenses</a>
+                    <a href="income.html" data-i18n="nav.income">Revenus</a>
+                    <a href="savings.html" class="active" data-i18n="nav.savings">Épargne</a>
+                    <a href="investments.html" data-i18n="nav.investments">Investissements</a>
+                    <a href="import.html" data-i18n="nav.import">Import</a>
+                    <a href="export.html" data-i18n="nav.export">Export</a>
+                    <a href="notifications.html" data-i18n="nav.notifications">Notifications</a>
+                    <a href="profile.html" data-i18n="nav.profile">Profil</a>
+                    <button id="logoutBtn" class="logout-btn" data-i18n="nav.logout">
+                        <i class="fas fa-sign-out-alt"></i> Déconnexion
+                    </button>
+                </div>
+            </nav>
+        </div>
+    </header>
+    
+    <main class="container">
+        
+        <div class="page-header">
+            <div class="page-title">
+                <i class="fas fa-piggy-bank"></i>
+                <span data-i18n="savings.title">Mes objectifs d'épargne</span>
+            </div>
+            <button id="addGoalBtn" class="btn-primary" data-i18n="savings.add_goal">
+                <i class="fas fa-plus"></i> Nouvel objectif
+            </button>
+        </div>
+        
+        <!-- SECTION OBJECTIFS -->
+        <div class="goals-section">
+            <div class="section-header">
+                <div class="section-title">
+                    <i class="fas fa-bullseye"></i>
+                    <span data-i18n="savings.objectives_title">Objectifs</span>
+                </div>
+                <span style="font-size: 13px; color: var(--text-gray);" data-i18n="savings.click_hint">
+                    <i class="fas fa-info-circle"></i> Cliquez sur un objectif pour voir ses versements
+                </span>
+            </div>
+            <div id="goalsList">
+                <div class="empty-state">
+                    <i class="fas fa-spinner fa-spin"></i>
+                    <span data-i18n="common.loading">Chargement des objectifs...</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- SECTION VERSEMENTS -->
+        <div id="transactionsSection" class="transactions-section">
+            <div class="transactions-header">
+                <div class="selected-goal-info">
+                    <div class="selected-goal-name" id="selectedGoalName">-</div>
+                    <div class="selected-goal-target" id="selectedGoalTarget">-</div>
+                </div>
+                <button id="addTransactionBtn" class="btn-primary" style="padding: 8px 16px; font-size: 13px;" data-i18n="savings.add_transaction">
+                    <i class="fas fa-plus"></i> Ajouter un versement
+                </button>
+            </div>
+            <div id="transactionsList" class="transactions-list">
+                <div class="empty-state">
+                    <i class="fas fa-spinner fa-spin"></i>
+                    <span data-i18n="common.loading">Chargement des versements...</span>
+                </div>
+            </div>
+        </div>
+        
+    </main>
+    
+    <!-- ========================================================== -->
+    <!-- MODAL 1 : AJOUTER / MODIFIER UN OBJECTIF                    -->
+    <!--  MODAL 1 : AJOUTER / MODIFIER UN OBJECTIF                    -->
+    <!--  Toutes les options de la liste déroulante ont data-i18n -->
+    <!-- ========================================================== -->
+    <div id="goalModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title" id="goalModalTitle" data-i18n="savings.add_goal">Ajouter un objectif</div>
+                <button class="close-modal" id="closeGoalModalBtn" data-i18n-title="common.close">&times;</button>
+            </div>
+            <form id="goalForm">
+                <div class="modal-body">
+                    <input type="hidden" id="goal_id">
+                    
+                    <div class="form-group">
+                        <label data-i18n="savings.goal_name">Nom de l'objectif *</label>
+                        <input type="text" id="goal_name" data-i18n-placeholder="savings.goal_name_placeholder" placeholder="Ex: Voyage au Japon" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label data-i18n="savings.goal_type">Type d'objectif *</label>
+                        <!-- CHAQUE OPTION A data-i18n POUR LA TRADUCTION  -->
+                        <select id="goal_type" required>
+                            <option value="voyage" data-i18n="savings.type_voyage">Voyage</option>
+                            <option value="achat immobilier" data-i18n="savings.type_achat">Achat immobilier</option>
+                            <option value="retraite" data-i18n="savings.type_retraite">Retraite</option>
+                            <option value="précautions" data-i18n="savings.type_precautions">Fonds d'urgence</option>
+                            <option value="projet" data-i18n="savings.type_projet">Projet personnel</option>
+                            <option value="autre" data-i18n="savings.type_autre">Autre</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label data-i18n="savings.target_amount">Montant cible (€) *</label>
+                        <input type="number" id="target_amount" step="0.01" min="0.01" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label data-i18n="savings.deadline">Date limite *</label>
+                        <input type="date" id="deadline" required>
+                        <small data-i18n="savings.deadline_hint">La date doit être dans le futur</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label data-i18n="savings.notes">Notes (optionnel)</label>
+                        <textarea id="goal_notes" rows="3" data-i18n-placeholder="savings.notes_placeholder" placeholder="Informations supplémentaires..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" id="cancelGoalModalBtn" class="btn-secondary" data-i18n="common.cancel">Annuler</button>
+                    <button type="submit" class="btn-primary" data-i18n="common.save">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- ========================================================== -->
+    <!-- MODAL 2 : AJOUTER UN VERSEMENT                              -->
+    <!-- ========================================================== -->
+    <div id="transactionModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title" data-i18n="savings.add_transaction">Ajouter un versement</div>
+                <button class="close-modal" id="closeTransactionModalBtn" data-i18n-title="common.close">&times;</button>
+            </div>
+            <form id="transactionForm">
+                <div class="modal-body">
+                    <input type="hidden" id="transaction_goal_id">
+                    
+                    <div class="form-group">
+                        <label data-i18n="savings.transaction_amount">Montant (€) *</label>
+                        <input type="number" id="transaction_amount" step="0.01" min="0.01" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label data-i18n="savings.transaction_date">Date du versement *</label>
+                        <input type="date" id="transaction_date" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label data-i18n="savings.transaction_notes">Notes (optionnel)</label>
+                        <input type="text" id="transaction_notes" data-i18n-placeholder="savings.transaction_notes_placeholder" placeholder="Ex: Virement mensuel">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" id="cancelTransactionModalBtn" class="btn-secondary" data-i18n="common.cancel">Annuler</button>
+                    <button type="submit" class="btn-primary" data-i18n="common.save">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- ========================================================== -->
+    <!-- MODAL 3 : CONFIRMER LA SUPPRESSION (PERSONNALISÉ)          -->
+    <!--  MODAL 3 : CONFIRMER LA SUPPRESSION (PERSONNALISÉ)          -->
+    <!--  Plus de confirm() natif du navigateur                   -->
+    <!--   Le texte du modal est traduit dynamiquement par JS      -->
+    <!--  ========================================================== -->
+    <div id="deleteModal" class="modal">
+        <div class="modal-content" style="max-width:400px;">
+            <div class="modal-header">
+                <div class="modal-title" id="deleteModalTitle" data-i18n="common.confirm_delete">Confirmer la suppression</div>
+                <button class="close-modal" id="closeDeleteModalBtn" data-i18n-title="common.close">&times;</button>
+            </div>
+            <div class="modal-body" style="text-align:center;">
+                <i class="fas fa-exclamation-triangle" style="font-size:48px; color:var(--danger); margin-bottom:16px;"></i>
+                <p id="deleteModalMessage" data-i18n="savings.delete_confirm">Êtes-vous sûr de vouloir supprimer cet élément ?</p>
+                <p style="font-size:13px;" data-i18n="common.irreversible">Cette action est irréversible.</p>
+            </div>
+            <div class="modal-footer" style="justify-content:center;">
+                <button id="cancelDeleteBtn" class="btn-secondary" data-i18n="common.cancel">Annuler</button>
+                <button id="confirmDeleteBtn" class="btn-danger" data-i18n="common.delete">Supprimer</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- ========================================================== -->
+    <!-- SCRIPTS JAVASCRIPT                                         -->
+    <!-- ========================================================== -->
+    <script src="js/utils/storage.js"></script>
+    <script src="js/utils/formatters.js"></script>
+    <script src="js/utils/validators.js"></script>
+    <script src="js/utils/i18n.js"></script>
+    <script src="js/api/client.js"></script>
+    <script src="js/modules/auth.js"></script>
+    <script src="js/modules/savings.js"></script>
+    <script src="js/app.js"></script>
+    
+    <!-- ========================================================== -->
+    <!-- SCRIPT DE GESTION DU THÈME                                 -->
+    <!-- ========================================================== -->
+    <script>
+        (function() {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'dark') {
+                document.body.classList.add('dark-mode');
+            } else if (savedTheme === 'light') {
+                document.body.classList.remove('dark-mode');
+            } else if (savedTheme === 'system') {
+                const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                if (isDark) document.body.classList.add('dark-mode');
+                else document.body.classList.remove('dark-mode');
+            }
+            
+            window.addEventListener('storage', (e) => {
+                if (e.key === 'theme') {
+                    const newTheme = e.newValue;
+                    if (newTheme === 'dark') {
+                        document.body.classList.add('dark-mode');
+                    } else if (newTheme === 'light') {
+                        document.body.classList.remove('dark-mode');
+                    } else if (newTheme === 'system') {
+                        const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                        if (isDark) document.body.classList.add('dark-mode');
+                        else document.body.classList.remove('dark-mode');
+                    }
+                }
+            });
+            
+            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+                const current = localStorage.getItem('theme');
+                if (current === 'system') {
+                    const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                    if (isDark) document.body.classList.add('dark-mode');
+                    else document.body.classList.remove('dark-mode');
+                }
+            });
+        })();
+    </script>
+    
+</body>
+</html>
